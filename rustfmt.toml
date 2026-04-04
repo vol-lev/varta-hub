@@ -1,0 +1,7 @@
+# Basic
+style_edition = "2024"
+# Imports
+imports_granularity = "Module"
+group_imports = "StdExternalCrate"
+# Misc
+use_field_init_shorthand = true

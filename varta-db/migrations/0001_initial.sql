@@ -1,6 +1,132 @@
-CREATE TABLE IF NOT EXISTS devices (
-    id          TEXT PRIMARY KEY NOT NULL,
-    name        TEXT NOT NULL,
-    device_type TEXT NOT NULL,
-    created_at  TEXT NOT NULL
-);
+-- Sqlite doesn't support schemas, so we use prefixes:
+-- cfg_ for configuration tables
+-- telem_ for telemetry tables
+-- snap_ for snapshot tables
+
+PRAGMA journal_mode = WAL;
+PRAGMA foreign_keys = ON;
+ 
+-- Immutable metadata values
+CREATE TABLE cfg_meta_values (
+    id INTEGER PRIMARY KEY,
+    hash BLOB NOT NULL UNIQUE,
+    data TEXT NOT NULL, -- JSON representation
+    created_at INTEGER NOT NULL DEFAULT (unixepoch())
+) STRICT;
+
+CREATE TRIGGER prevent_cfg_meta_values_delete
+BEFORE DELETE ON cfg_meta_values
+BEGIN
+    SELECT RAISE(ABORT, 'Metadata is immutable.');
+END;
+
+-- Measurement types dictionary
+CREATE TABLE cfg_measurement_types (
+    id INTEGER PRIMARY KEY,
+    name TEXT NOT NULL UNIQUE, -- e.g., 'Metric', 'Indicator', 'Status'
+    description TEXT
+) STRICT;
+
+-- Seed Measurement Types
+INSERT INTO cfg_measurement_types (name, description) VALUES 
+('Metric', '1D numerical values'),
+('Indicator', 'Boolean state'),
+('Status', 'Categorical labels/enums'),
+('Vector', 'Vector data'),
+('Identity', 'Unique identifiers - reserved'),
+('DateTime', 'Timestamps and date-time values - reserved'),
+('Duration', 'Time intervals - reserved');
+
+-- units of measurement dictionary
+CREATE TABLE cfg_units (
+    unit TEXT PRIMARY KEY NOT NULL UNIQUE, -- e.g., 'Celsius', 'Percent'
+    name TEXT, -- e.g., 'Celsius', 'Percentage'
+    symbol TEXT, -- e.g., '°C', '%'
+    description TEXT
+) STRICT;
+
+-- seed units of measurement
+INSERT INTO cfg_units (unit, name, symbol, description) VALUES 
+('Celsius', 'Celsius', '°C', 'Celsius degrees'),
+('Percent', 'Percent', '%', 'Percentage value'),
+('Pa', 'Pascal', 'Pa', 'Pressure in Pascals'),
+('W', 'Watt', 'W', 'Power in Watts'),
+('V', 'Volt', 'V', 'Voltage in Volts'),
+('A', 'Ampere', 'A', 'Electric current in Amperes'),
+('Ohm', 'Ohm', 'Ω', 'Electrical resistance in Ohms'),
+('Ah', 'Ampere-hour', 'Ah', 'Electric charge in Ampere-hours'),
+('m', 'Meter', 'm', 'Length in meters'),
+('s', 'Second', 's', 'Time in seconds'),
+('Hz', 'Hertz', 'Hz', 'Frequency in Hertz'),
+('m/s', 'Meter per second', 'm/s', 'Speed in meters per second'),
+('Lux', 'Lux', 'lx', 'Illuminance in Lux') ;
+
+CREATE TABLE cfg_metrics (
+    id INTEGER PRIMARY KEY,    
+    name TEXT NOT NULL UNIQUE, -- e.g., 'Temperature', 'BatteryLevel'
+    unit TEXT,    
+    metric_metavalue_id INTEGER,
+    measurement_type_id INTEGER NOT NULL,
+    FOREIGN KEY (metric_metavalue_id) REFERENCES cfg_meta_values (id),
+    FOREIGN KEY (measurement_type_id) REFERENCES cfg_measurement_types (id)
+) STRICT;
+
+CREATE TABLE cfg_device_types (
+    id INTEGER PRIMARY KEY,
+    name TEXT NOT NULL UNIQUE,
+    definition TEXT, -- JSON structure of capabilities
+    base_metavalue_id INTEGER,
+    FOREIGN KEY (base_metavalue_id) REFERENCES cfg_meta_values (id)
+) STRICT;
+
+CREATE TABLE cfg_devices (
+    id INTEGER PRIMARY KEY,
+    device_type_id INTEGER NOT NULL,
+    device_metavalue_id INTEGER NOT NULL,
+    FOREIGN KEY (device_type_id) REFERENCES cfg_device_types (id),
+    FOREIGN KEY (device_metavalue_id) REFERENCES cfg_meta_values (id)
+) STRICT;
+
+CREATE TABLE cfg_sensors (
+    id INTEGER PRIMARY KEY,
+    device_id INTEGER NOT NULL,
+    metric_id INTEGER NOT NULL,
+    sensor_metavalue_id INTEGER,
+    effective_metavalue_id INTEGER NOT NULL,
+    FOREIGN KEY (device_id) REFERENCES cfg_devices (id),
+    FOREIGN KEY (metric_id) REFERENCES cfg_metrics (id),
+    FOREIGN KEY (sensor_metavalue_id) REFERENCES cfg_meta_values (id),
+    FOREIGN KEY (effective_metavalue_id) REFERENCES cfg_meta_values (id)
+) STRICT;
+
+-- telem_ schema
+
+-- main telemetry storage
+CREATE TABLE telem_measurements (
+    id INTEGER PRIMARY KEY,
+    tick_ts INTEGER NOT NULL, -- system tick unix epoch time stamp
+    reading_ts INTEGER NOT NULL, -- actual reading time stamp
+    sensor_id INTEGER NOT NULL, -- References cfg_sensors.id or cfg_indicators.id
+    meta_value_id INTEGER NOT NULL,
+    measurement_type INTEGER NOT NULL, -- 0:Metric, 1:Indicator, 2:Status, 3:Vector, 4:Identity, 5:DateTime
+    val_int REAL, -- Also stores metrics
+    val_bool INTEGER, -- SQLite boolean (0/1)
+    val_str TEXT, -- Status and Identity
+    val_vec TEXT, -- JSON vector data
+    FOREIGN KEY (meta_value_id) REFERENCES cfg_meta_values (id),
+    FOREIGN KEY (sensor_id) REFERENCES cfg_sensors (id),
+    FOREIGN KEY (measurement_type) REFERENCES cfg_measurement_types (id)
+) STRICT;
+
+CREATE INDEX idx_telem_sensor_tick ON telem_measurements (sensor_id, tick_ts DESC);
+
+CREATE INDEX idx_telem_tick ON telem_measurements (tick_ts);
+
+-- snap_ schema
+-- main persistence storage
+CREATE TABLE snap_instants (
+    tick_ts INTEGER PRIMARY KEY,
+    data TEXT NOT NULL -- JSON payload of the full system state
+) STRICT;
+
+

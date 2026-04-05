@@ -1,7 +1,23 @@
 [workspace]
 resolver = "3"
 members = [
-    "varta-mini", 
+    "varta-domain",
+    "varta-mqtt",
+    "varta-db",
+    "varta-mini",
     "varta-sim",
     "varta-web",
 ]
+
+[workspace.dependencies]
+tokio        = { version = "1", features = ["full"] }
+serde        = { version = "1", features = ["derive"] }
+serde_json   = "1"
+thiserror    = "2.0"
+tracing      = "0.1"
+anyhow       = "1.0"
+rumqttc      = "0.24"
+sqlx         = { version = "0.8", features = ["sqlite", "runtime-tokio-native-tls", "migrate"] }
+varta-domain = { path = "varta-domain" }
+varta-mqtt   = { path = "varta-mqtt" }
+varta-db     = { path = "varta-db" }

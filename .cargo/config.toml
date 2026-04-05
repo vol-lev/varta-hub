@@ -1,0 +1,14 @@
+[target.x86_64-pc-windows-msvc]
+linker = "rust-lld"
+
+[alias]
+cl = "clippy --workspace --all-targets"
+fm = "+nightly fmt --all"
+fx = "clippy --all --fix --allow-dirty --allow-staged"
+
+[net]
+# Forces Cargo to use the system's Git CLI instead of its built-in Git implementation
+# when fetching dependencies from Git repositories.
+# Inherits all system Git configuration.
+# Reference: https://doc.rust-lang.org/cargo/reference/config.html#netgit-fetch-with-cli
+git-fetch-with-cli = true

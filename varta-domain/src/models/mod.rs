@@ -1,0 +1,1 @@
+// Future: SensorReading, DeviceRecord, etc.

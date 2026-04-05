@@ -1,10 +1,10 @@
 mod config;
 mod device;
-mod mqtt;
 
 use clap::Parser;
 use std::time::Duration;
 use tracing::info;
+use varta_mqtt::{config::MqttConfig, publisher};
 
 #[derive(Parser)]
 #[command(name = "varta-sim", about = "Zigbee device simulator — publishes MQTT telemetry")]
@@ -32,7 +32,14 @@ async fn main() {
         "varta-sim starting"
     );
 
-    let (client, mut eventloop) = mqtt::connect(&cfg.mqtt_host, cfg.mqtt_port, "varta-sim");
+    let mqtt_config = MqttConfig {
+        host: cfg.mqtt_host.clone(),
+        port: cfg.mqtt_port,
+        client_id: "varta-sim".to_string(),
+        keep_alive_secs: 5,
+    };
+
+    let (client, mut eventloop) = publisher::connect(&mqtt_config);
 
     tokio::spawn(async move {
         loop {
@@ -67,7 +74,7 @@ async fn main() {
         for dev in &mut devices {
             if let Some(payload) = device::tick(dev, &mut rng) {
                 let topic = format!("{}/{}", cfg.mqtt_topic_prefix, dev.name);
-                mqtt::publish(&client, &topic, &payload).await;
+                publisher::publish(&client, &topic, &payload).await;
                 info!(topic, bytes = payload.len(), "published");
             }
         }

@@ -22,6 +22,13 @@ async fn main() -> anyhow::Result<()> {
         "starting varta-web"
     );
 
+    let pool = varta_db::pool::build_pool(&config.db_path)
+        .await
+        .context("failed to create database pool")?;
+    varta_db::migrations::run_migrations(&pool)
+        .await
+        .context("failed to run database migrations")?;
+
     let addr = SocketAddr::new(config.server_host, config.server_port);
     let listener = tokio::net::TcpListener::bind(addr).await?;
     tracing::info!("listening on http://{addr}");

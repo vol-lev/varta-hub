@@ -1,9 +1,11 @@
 use rumqttc::{AsyncClient, EventLoop, MqttOptions, QoS};
 use std::time::Duration;
 
-pub fn connect(host: &str, port: u16, client_id: &str) -> (AsyncClient, EventLoop) {
-    let mut opts = MqttOptions::new(client_id, host, port);
-    opts.set_keep_alive(Duration::from_secs(5));
+use crate::config::MqttConfig;
+
+pub fn connect(config: &MqttConfig) -> (AsyncClient, EventLoop) {
+    let mut opts = MqttOptions::new(&config.client_id, &config.host, config.port);
+    opts.set_keep_alive(Duration::from_secs(config.keep_alive_secs));
     AsyncClient::new(opts, 10)
 }
 

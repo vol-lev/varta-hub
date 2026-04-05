@@ -1,6 +1,5 @@
 .vscode/
 .github/
 target/
-deploy/mosquitto/data/mosquitto.db
-deploy/zigbee2mqtt/data/database.db
-deploy/zigbee2mqtt/data/state.json
+deploy/mosquitto/data/
+deploy/zigbee2mqtt/data/

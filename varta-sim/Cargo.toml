@@ -4,7 +4,6 @@ version = "0.1.0"
 edition = "2024"
 
 [dependencies]
-varta-domain = { workspace = true }
 varta-mqtt   = { workspace = true }
 tokio        = { workspace = true }
 tracing      = { workspace = true }

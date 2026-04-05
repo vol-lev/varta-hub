@@ -1,5 +1,4 @@
-pub use varta_domain::zigbee::DeviceType;
-
+pub use crate::device_type::DeviceType;
 use rand::Rng;
 use serde_json::{Map, Value};
 

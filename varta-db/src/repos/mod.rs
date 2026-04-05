@@ -1,1 +1,1 @@
-pub mod sqlite_device_repo;
+// Repository implementations will be added as resources are built out.

@@ -1,5 +1,6 @@
 mod config;
 mod device;
+mod device_type;
 
 use clap::Parser;
 use std::time::Duration;

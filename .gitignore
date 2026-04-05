@@ -2,4 +2,5 @@
 .github/
 target/
 deploy/mosquitto/data/
+!deploy/zigbee2mqtt/data/configuration.yaml
 deploy/zigbee2mqtt/data/

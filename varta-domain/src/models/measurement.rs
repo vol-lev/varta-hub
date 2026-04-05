@@ -1,15 +1,20 @@
+use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 
+use super::measurement_type::MeasurementTypeId;
+use super::metadata::Metadata;
 use super::sensor::SensorId;
-use super::tick::TickId;
 use super::value::ChannelValue;
 
-/// A single normalized data point: one channel's value at a given tick.
+/// A single normalized data point: one sensor's value at a given tick.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Measurement {
+    /// System tick timestamp (always first, matches DB column order).
+    pub tick_ts: DateTime<Utc>,
+    pub reading_ts: DateTime<Utc>,
     pub sensor_id: SensorId,
-    pub channel: String,
+    pub metadata: Metadata,
+    pub measurement_type_id: MeasurementTypeId,
     pub value: ChannelValue,
-    pub tick_id: TickId,
 }

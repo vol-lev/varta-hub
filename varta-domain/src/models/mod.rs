@@ -1,6 +1,9 @@
-pub mod channel;
 pub mod device;
+pub mod device_type;
 pub mod measurement;
+pub mod measurement_type;
+pub mod metadata;
+pub mod metric;
 pub mod sensor;
 pub mod snapshot;
 pub mod tag;

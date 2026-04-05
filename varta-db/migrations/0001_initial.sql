@@ -39,7 +39,7 @@ INSERT INTO cfg_measurement_types (name, description) VALUES
 
 -- units of measurement dictionary
 CREATE TABLE cfg_units (
-    unit TEXT PRIMARY KEY NOT NULL UNIQUE, -- e.g., 'Celsius', 'Percent'
+    unit TEXT PRIMARY KEY NOT NULL, -- e.g., 'Celsius', 'Percent'
     name TEXT, -- e.g., 'Celsius', 'Percentage'
     symbol TEXT, -- e.g., '°C', '%'
     description TEXT
@@ -59,7 +59,7 @@ INSERT INTO cfg_units (unit, name, symbol, description) VALUES
 ('s', 'Second', 's', 'Time in seconds'),
 ('Hz', 'Hertz', 'Hz', 'Frequency in Hertz'),
 ('m/s', 'Meter per second', 'm/s', 'Speed in meters per second'),
-('Lux', 'Lux', 'lx', 'Illuminance in Lux') ;
+('Lux', 'Lux', 'lx', 'Illuminance in Lux');
 
 CREATE TABLE cfg_metrics (
     id INTEGER PRIMARY KEY,    
@@ -67,6 +67,7 @@ CREATE TABLE cfg_metrics (
     unit TEXT,    
     metric_metavalue_id INTEGER,
     measurement_type_id INTEGER NOT NULL,
+    FOREIGN KEY (unit) REFERENCES cfg_units (unit),
     FOREIGN KEY (metric_metavalue_id) REFERENCES cfg_meta_values (id),
     FOREIGN KEY (measurement_type_id) REFERENCES cfg_measurement_types (id)
 ) STRICT;
@@ -108,14 +109,14 @@ CREATE TABLE telem_measurements (
     reading_ts INTEGER NOT NULL, -- actual reading time stamp
     sensor_id INTEGER NOT NULL, -- References cfg_sensors.id or cfg_indicators.id
     meta_value_id INTEGER NOT NULL,
-    measurement_type INTEGER NOT NULL, -- 0:Metric, 1:Indicator, 2:Status, 3:Vector, 4:Identity, 5:DateTime
+    measurement_type_id INTEGER NOT NULL, -- Linked to cfg_measurement_types.id
     val_int REAL, -- Also stores metrics
     val_bool INTEGER, -- SQLite boolean (0/1)
     val_str TEXT, -- Status and Identity
     val_vec TEXT, -- JSON vector data
     FOREIGN KEY (meta_value_id) REFERENCES cfg_meta_values (id),
     FOREIGN KEY (sensor_id) REFERENCES cfg_sensors (id),
-    FOREIGN KEY (measurement_type) REFERENCES cfg_measurement_types (id)
+    FOREIGN KEY (measurement_type_id) REFERENCES cfg_measurement_types (id)
 ) STRICT;
 
 CREATE INDEX idx_telem_sensor_tick ON telem_measurements (sensor_id, tick_ts DESC);
@@ -129,4 +130,19 @@ CREATE TABLE snap_instants (
     data TEXT NOT NULL -- JSON payload of the full system state
 ) STRICT;
 
+-- views schema
 
+-- human readable telemetry view
+CREATE VIEW v_telemetry AS
+SELECT 
+    datetime(tm.tick_ts, 'unixepoch') AS tick_iso,
+    tm.sensor_id,
+    cm.name AS metric_name,
+    cmt.name AS measurement_type,
+    tm.val_int,
+    tm.val_bool,
+    tm.val_str
+FROM telem_measurements tm
+JOIN cfg_sensors cs ON tm.sensor_id = cs.id
+JOIN cfg_metrics cm ON cs.metric_id = cm.id
+JOIN cfg_measurement_types cmt ON tm.measurement_type_id = cmt.id;

@@ -11,7 +11,7 @@ pub struct MetricId(i64);
 #[nutype(derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize))]
 pub struct MetricName(String);
 
-#[nutype(derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize))]
+#[nutype(derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize, AsRef))]
 pub struct UnitKey(String);
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

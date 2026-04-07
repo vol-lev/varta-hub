@@ -6,6 +6,7 @@ pub mod metadata;
 pub mod metric;
 pub mod sensor;
 pub mod snapshot;
+pub mod unit;
 pub mod value;
 
 pub trait AsWritable {

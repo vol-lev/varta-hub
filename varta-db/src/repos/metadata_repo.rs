@@ -1,14 +1,12 @@
 use std::collections::{BTreeMap, HashMap};
 
 use async_trait::async_trait;
-use sqlx::{Row, SqlitePool};
+use sqlx::SqlitePool;
+use varta_domain::error::{DomainError, DomainResult};
+use varta_domain::models::metadata::{MetaValueId, Metadata};
+use varta_domain::ports::metadata_repository::MetadataRepository;
 
-use varta_domain::{
-    error::{DomainError, DomainResult},
-    models::metadata::{MetaValueId, Metadata},
-    ports::metadata_repository::MetadataRepository,
-};
-
+use crate::db_rows::MetadataRow;
 use crate::error::map_db_err;
 
 pub struct SqliteMetadataRepo {
@@ -33,43 +31,46 @@ fn parse_tags(json: &str) -> DomainResult<HashMap<String, String>> {
 #[async_trait]
 impl MetadataRepository for SqliteMetadataRepo {
     async fn get_by_id(&self, id: MetaValueId) -> DomainResult<Metadata> {
-        let row = sqlx::query("SELECT id, data FROM cfg_meta_values WHERE id = ?")
-            .bind(id.into_inner())
-            .fetch_optional(&self.pool)
-            .await
-            .map_err(|e| map_db_err("Metadata", e))?
-            .ok_or_else(|| DomainError::NotFound {
-                entity: "Metadata",
-                id: id.into_inner().to_string(),
-            })?;
+        let id_val = id.into_inner();
+        let row = sqlx::query_as!(
+            MetadataRow,
+            r#"SELECT id AS "id!", data AS "data!" FROM cfg_meta_values WHERE id = ?"#,
+            id_val
+        )
+        .fetch_optional(&self.pool)
+        .await
+        .map_err(|e| map_db_err("Metadata", e))?
+        .ok_or_else(|| DomainError::NotFound {
+            entity: "Metadata",
+            id: id_val.to_string(),
+        })?;
 
-        let data: String = row.get("data");
-        let tags = parse_tags(&data)?;
-        Ok(Metadata { id, tags })
+        let tags = parse_tags(&row.data)?;
+        Ok(Metadata::new(id, tags))
     }
 
     async fn upsert(&self, tags: &HashMap<String, String>) -> DomainResult<Metadata> {
         let json = canonical_json(tags)?;
-        // Canonical JSON bytes serve as content-addressed hash.
         let hash = json.as_bytes().to_vec();
 
-        sqlx::query("INSERT OR IGNORE INTO cfg_meta_values (hash, data) VALUES (?, ?)")
-            .bind(&hash)
-            .bind(&json)
-            .execute(&self.pool)
-            .await
-            .map_err(|e| map_db_err("Metadata", e))?;
+        sqlx::query!(
+            "INSERT OR IGNORE INTO cfg_meta_values (hash, data) VALUES (?, ?)",
+            hash,
+            json
+        )
+        .execute(&self.pool)
+        .await
+        .map_err(|e| map_db_err("Metadata", e))?;
 
-        let row = sqlx::query("SELECT id FROM cfg_meta_values WHERE hash = ?")
-            .bind(&hash)
-            .fetch_one(&self.pool)
-            .await
-            .map_err(|e| map_db_err("Metadata", e))?;
+        let row = sqlx::query_as!(
+            MetadataRow,
+            r#"SELECT id AS "id!", data AS "data!" FROM cfg_meta_values WHERE hash = ?"#,
+            hash
+        )
+        .fetch_one(&self.pool)
+        .await
+        .map_err(|e| map_db_err("Metadata", e))?;
 
-        let id: i64 = row.get("id");
-        Ok(Metadata {
-            id: MetaValueId::new(id),
-            tags: tags.clone(),
-        })
+        Ok(Metadata::new(MetaValueId::new(row.id), tags.clone()))
     }
 }

@@ -28,14 +28,14 @@ CREATE TABLE cfg_measurement_types (
 ) STRICT;
 
 -- Seed Measurement Types
-INSERT INTO cfg_measurement_types (name, description) VALUES 
-('Metric', '1D numerical values'),
-('Indicator', 'Boolean state'),
-('Status', 'Categorical labels/enums'),
-('Vector', 'Vector data'),
-('Identity', 'Unique identifiers - reserved'),
-('DateTime', 'Timestamps and date-time values - reserved'),
-('Duration', 'Time intervals - reserved');
+INSERT INTO cfg_measurement_types (id, name, description) VALUES 
+(0, 'Metric', '1D numerical values'),
+(1, 'Indicator', 'Boolean state'),
+(2, 'Status', 'Categorical labels/enums'),
+(3, 'Vector', 'Vector data'),
+(4, 'Identity', 'Unique identifiers - reserved'),
+(5, 'DateTime', 'Timestamps and date-time values - reserved'),
+(6, 'Duration', 'Time intervals - reserved');
 
 -- units of measurement dictionary
 CREATE TABLE cfg_units (

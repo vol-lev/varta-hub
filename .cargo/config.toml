@@ -3,7 +3,6 @@ linker = "rust-lld"
 
 [alias]
 cl = "clippy --workspace --all-targets"
-fm = "+nightly fmt --all"
 fx = "clippy --all --fix --allow-dirty --allow-staged"
 
 [net]

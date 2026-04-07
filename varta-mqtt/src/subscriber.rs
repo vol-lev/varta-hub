@@ -1,5 +1,6 @@
-use rumqttc::{AsyncClient, Event, MqttOptions, Packet, QoS};
 use std::time::Duration;
+
+use rumqttc::{AsyncClient, Event, MqttOptions, Packet, QoS};
 use tracing::{error, info, warn};
 
 use crate::config::MqttConfig;
@@ -26,12 +27,10 @@ where
                     error!("Failed to subscribe: {e}");
                 }
             }
-            Ok(Event::Incoming(Packet::Publish(p))) => {
-                match std::str::from_utf8(&p.payload) {
-                    Ok(payload) => on_publish(&p.topic, payload),
-                    Err(_) => warn!("[{}] -> <invalid UTF-8>", p.topic),
-                }
-            }
+            Ok(Event::Incoming(Packet::Publish(p))) => match std::str::from_utf8(&p.payload) {
+                Ok(payload) => on_publish(&p.topic, payload),
+                Err(_) => warn!("[{}] -> <invalid UTF-8>", p.topic),
+            },
             Ok(_) => {}
             Err(e) => {
                 error!("Connection error: {e}");

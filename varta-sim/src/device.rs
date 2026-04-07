@@ -1,6 +1,7 @@
-pub use crate::device_type::DeviceType;
 use rand::Rng;
 use serde_json::{Map, Value};
+
+pub use crate::device_type::DeviceType;
 
 pub struct SimDevice {
     pub name: String,
@@ -87,9 +88,7 @@ fn apply_drift(device: &mut SimDevice, rng: &mut impl Rng) {
             "current" => (n + rng.gen_range(-0.1..0.1)).clamp(0.0, 100.0),
             "power" => (n + rng.gen_range(-5.0..5.0)).clamp(0.0, 15000.0),
             "energy" => n + rng.gen_range(0.0001..0.001),
-            "carbon_monoxide_value" | "co" => {
-                (n + rng.gen_range(-0.5..0.5)).clamp(0.0, 1000.0)
-            }
+            "carbon_monoxide_value" | "co" => (n + rng.gen_range(-0.5..0.5)).clamp(0.0, 1000.0),
             "illuminance" => (n + rng.gen_range(-5.0..5.0)).clamp(0.0, 10000.0),
             "pi_heating_demand" => (n + rng.gen_range(-1.0..1.0)).clamp(0.0, 100.0),
             _ => continue,

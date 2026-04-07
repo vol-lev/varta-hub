@@ -2,13 +2,18 @@ mod config;
 mod device;
 mod device_type;
 
-use clap::Parser;
 use std::time::Duration;
+
+use clap::Parser;
 use tracing::info;
-use varta_mqtt::{config::MqttConfig, publisher};
+use varta_mqtt::config::MqttConfig;
+use varta_mqtt::publisher;
 
 #[derive(Parser)]
-#[command(name = "varta-sim", about = "Zigbee device simulator — publishes MQTT telemetry")]
+#[command(
+    name = "varta-sim",
+    about = "Zigbee device simulator — publishes MQTT telemetry"
+)]
 struct Cli {
     #[arg(short, long, default_value = "config.yaml")]
     conf: String,

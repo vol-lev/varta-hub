@@ -6,6 +6,9 @@ pub mod metadata;
 pub mod metric;
 pub mod sensor;
 pub mod snapshot;
-pub mod tag;
-pub mod tick;
 pub mod value;
+
+pub trait AsWritable {
+    type Writable;
+    fn as_writable(&self) -> Self::Writable;
+}

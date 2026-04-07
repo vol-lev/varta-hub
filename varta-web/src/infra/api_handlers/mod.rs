@@ -17,10 +17,7 @@ pub fn router() -> (Router, utoipa::openapi::OpenApi) {
     app.split_for_parts()
 }
 
-pub async fn serve<F>(
-    listener: tokio::net::TcpListener,
-    shutdown_signal: F,
-) -> anyhow::Result<()>
+pub async fn serve<F>(listener: tokio::net::TcpListener, shutdown_signal: F) -> anyhow::Result<()>
 where
     F: std::future::Future<Output = ()> + Send + 'static,
 {

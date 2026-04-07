@@ -10,6 +10,20 @@ pub struct MetaValueId(i64);
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Metadata {
-    pub id: MetaValueId,
-    pub tags: HashMap<String, String>,
+    id: MetaValueId,
+    tags: HashMap<String, String>,
+}
+
+impl Metadata {
+    pub fn new(id: MetaValueId, tags: HashMap<String, String>) -> Self {
+        Metadata { id, tags }
+    }
+
+    pub fn id(&self) -> MetaValueId {
+        self.id
+    }
+
+    pub fn tags(&self) -> &HashMap<String, String> {
+        &self.tags
+    }
 }

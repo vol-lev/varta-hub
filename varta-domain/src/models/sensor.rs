@@ -1,6 +1,7 @@
 use nutype::nutype;
 use serde::{Deserialize, Serialize};
 
+use super::AsWritable;
 use super::device::DeviceId;
 use super::metadata::Metadata;
 use super::metric::MetricId;
@@ -17,4 +18,36 @@ pub struct Sensor {
     pub metric_id: MetricId,
     pub metadata: Option<Metadata>,
     pub effective_metadata: Metadata,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CreateSensor {
+    pub device_id: DeviceId,
+    pub metric_id: MetricId,
+    pub metadata: Option<Metadata>,
+    pub effective_metadata: Metadata,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UpdateSensor {
+    pub id: SensorId,
+    pub device_id: DeviceId,
+    pub metric_id: MetricId,
+    pub metadata: Option<Metadata>,
+    pub effective_metadata: Metadata,
+}
+
+impl AsWritable for Sensor {
+    type Writable = UpdateSensor;
+    fn as_writable(&self) -> UpdateSensor {
+        UpdateSensor {
+            id: self.id,
+            device_id: self.device_id,
+            metric_id: self.metric_id,
+            metadata: self.metadata.clone(),
+            effective_metadata: self.effective_metadata.clone(),
+        }
+    }
 }

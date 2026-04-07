@@ -2,11 +2,11 @@ use std::net::SocketAddr;
 
 use anyhow::Context;
 use clap::Parser;
+use tokio::signal;
 use varta_web::cli::Cli;
 use varta_web::infra::api_handlers;
 use varta_web::setup::config::build_config;
 use varta_web::setup::logging::init_logging;
-use tokio::signal;
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {

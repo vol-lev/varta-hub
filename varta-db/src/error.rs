@@ -18,13 +18,13 @@ impl From<DbError> for DomainError {
 }
 
 pub(crate) fn map_db_err(entity: &'static str, err: sqlx::Error) -> DomainError {
-    if let sqlx::Error::Database(ref db_err) = err {
-        if db_err.is_unique_violation() {
-            return DomainError::Duplicate {
-                entity,
-                id: db_err.message().to_string(),
-            };
-        }
+    if let sqlx::Error::Database(ref db_err) = err
+        && db_err.is_unique_violation()
+    {
+        return DomainError::Duplicate {
+            entity,
+            id: db_err.message().to_string(),
+        };
     }
     DomainError::Database(Box::new(err))
 }

@@ -1,5 +1,6 @@
 use tracing::info;
-use varta_mqtt::{config::MqttConfig, subscriber};
+use varta_mqtt::config::MqttConfig;
+use varta_mqtt::subscriber;
 
 #[tokio::main]
 async fn main() {

@@ -3,7 +3,9 @@ use std::collections::HashMap;
 use chrono::{DateTime, TimeZone, Utc};
 use varta_domain::error::{DomainError, DomainResult};
 use varta_domain::models::device::{Device, DeviceId};
-use varta_domain::models::device_type::{DeviceType, DeviceTypeId, DeviceTypeName};
+use varta_domain::models::device_type::{
+    DeviceType, DeviceTypeId, DeviceTypeName, SensorDefinition, SensorKey,
+};
 use varta_domain::models::measurement::Measurement;
 use varta_domain::models::measurement_type::MeasurementTypeId;
 use varta_domain::models::metadata::{MetaValueId, Metadata};
@@ -40,10 +42,10 @@ pub(crate) struct DeviceTypeRow {
 
 impl DeviceTypeRow {
     pub fn into_domain(self) -> DomainResult<DeviceType> {
-        let definition = self
-            .definition
-            .map(|s| serde_json::from_str(&s).map_err(|e| DomainError::Internal(Box::new(e))))
-            .transpose()?;
+        let definition: Vec<SensorDefinition> = match self.definition {
+            Some(s) => serde_json::from_str(&s).map_err(|e| DomainError::Internal(Box::new(e)))?,
+            None => vec![],
+        };
 
         let base_metadata = match (self.meta_id, self.meta_data) {
             (Some(id), Some(data)) => {
@@ -66,6 +68,7 @@ impl DeviceTypeRow {
 pub(crate) struct SensorRow {
     pub id: i64,
     pub device_id: i64,
+    pub key: String,
     pub metric_id: i64,
     pub sensor_meta_id: Option<i64>,
     pub sensor_meta_data: Option<String>,
@@ -90,6 +93,7 @@ impl SensorRow {
         Ok(Sensor {
             id: SensorId::new(self.id),
             device_id: DeviceId::new(self.device_id),
+            key: SensorKey::new(self.key),
             metric_id: MetricId::new(self.metric_id),
             metadata,
             effective_metadata: Metadata::new(MetaValueId::new(self.eff_meta_id), eff_tags),

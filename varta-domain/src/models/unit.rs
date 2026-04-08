@@ -18,7 +18,12 @@ impl Unit {
         symbol: Option<String>,
         description: Option<String>,
     ) -> Self {
-        Unit { unit, name, symbol, description }
+        Unit {
+            unit,
+            name,
+            symbol,
+            description,
+        }
     }
 
     pub fn unit(&self) -> &UnitKey {

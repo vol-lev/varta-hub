@@ -92,12 +92,14 @@ CREATE TABLE cfg_sensors (
     id INTEGER PRIMARY KEY,
     device_id INTEGER NOT NULL,
     metric_id INTEGER NOT NULL,
+    key TEXT NOT NULL,
     sensor_metavalue_id INTEGER,
     effective_metavalue_id INTEGER NOT NULL,
     FOREIGN KEY (device_id) REFERENCES cfg_devices (id),
     FOREIGN KEY (metric_id) REFERENCES cfg_metrics (id),
     FOREIGN KEY (sensor_metavalue_id) REFERENCES cfg_meta_values (id),
-    FOREIGN KEY (effective_metavalue_id) REFERENCES cfg_meta_values (id)
+    FOREIGN KEY (effective_metavalue_id) REFERENCES cfg_meta_values (id),
+    UNIQUE(device_id, key)
 ) STRICT;
 
 -- telem_ schema

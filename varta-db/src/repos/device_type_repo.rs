@@ -58,11 +58,14 @@ impl DeviceTypeRepository for SqliteDeviceTypeRepo {
 
     async fn create(&self, input: &CreateDeviceType) -> DomainResult<DeviceType> {
         let name = input.name.clone().into_inner();
-        let definition = input
-            .definition
-            .as_ref()
-            .map(|v| serde_json::to_string(v).map_err(|e| DomainError::Internal(Box::new(e))))
-            .transpose()?;
+        let definition = if input.definition.is_empty() {
+            None
+        } else {
+            Some(
+                serde_json::to_string(&input.definition)
+                    .map_err(|e| DomainError::Internal(Box::new(e)))?,
+            )
+        };
         let meta_id = input.base_metadata.as_ref().map(|m| m.id().into_inner());
         let result = sqlx::query!(
             "INSERT INTO cfg_device_types (name, definition, base_metavalue_id) VALUES (?, ?, ?)",
@@ -80,11 +83,14 @@ impl DeviceTypeRepository for SqliteDeviceTypeRepo {
     async fn update(&self, input: &UpdateDeviceType) -> DomainResult<DeviceType> {
         let id_val = input.id.into_inner();
         let name = input.name.clone().into_inner();
-        let definition = input
-            .definition
-            .as_ref()
-            .map(|v| serde_json::to_string(v).map_err(|e| DomainError::Internal(Box::new(e))))
-            .transpose()?;
+        let definition = if input.definition.is_empty() {
+            None
+        } else {
+            Some(
+                serde_json::to_string(&input.definition)
+                    .map_err(|e| DomainError::Internal(Box::new(e)))?,
+            )
+        };
         let meta_id = input.base_metadata.as_ref().map(|m| m.id().into_inner());
         sqlx::query!(
             "UPDATE cfg_device_types SET name = ?, definition = ?, base_metavalue_id = ? WHERE id = ?",

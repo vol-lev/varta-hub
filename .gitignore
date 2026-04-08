@@ -6,3 +6,4 @@ deploy/mosquitto/data/
 deploy/zigbee2mqtt/data/
 dev.db
 .env
+.sqlx/

@@ -41,7 +41,7 @@ impl MetricRepository for SqliteMetricRepo {
                     mv.id AS meta_id, mv.data AS meta_data
              FROM cfg_metrics m
              LEFT JOIN cfg_meta_values mv ON mv.id = m.metric_metavalue_id
-             WHERE m.id = ?"#,
+             WHERE m.id = $id"#,
             id_val
         )
         .fetch_optional(&self.pool)
@@ -60,7 +60,7 @@ impl MetricRepository for SqliteMetricRepo {
         let measurement_type_id: i64 = input.measurement_type_id.into();
         let meta_id = input.metadata.as_ref().map(|m| m.id().into_inner());
         let result = sqlx::query!(
-            "INSERT INTO cfg_metrics (name, unit, measurement_type_id, metric_metavalue_id) VALUES (?, ?, ?, ?)",
+            "INSERT INTO cfg_metrics (name, unit, measurement_type_id, metric_metavalue_id) VALUES ($name, $unit, $measurement_type_id, $meta_id)",
             name,
             unit,
             measurement_type_id,
@@ -80,7 +80,7 @@ impl MetricRepository for SqliteMetricRepo {
         let measurement_type_id: i64 = input.measurement_type_id.into();
         let meta_id = input.metadata.as_ref().map(|m| m.id().into_inner());
         sqlx::query!(
-            "UPDATE cfg_metrics SET name = ?, unit = ?, measurement_type_id = ?, metric_metavalue_id = ? WHERE id = ?",
+            "UPDATE cfg_metrics SET name = $name, unit = $unit, measurement_type_id = $measurement_type_id, metric_metavalue_id = $meta_id WHERE id = $id",
             name,
             unit,
             measurement_type_id,
@@ -95,7 +95,7 @@ impl MetricRepository for SqliteMetricRepo {
 
     async fn delete(&self, id: MetricId) -> DomainResult<u64> {
         let id_val = id.into_inner();
-        let result = sqlx::query!("DELETE FROM cfg_metrics WHERE id = ?", id_val)
+        let result = sqlx::query!("DELETE FROM cfg_metrics WHERE id = $id", id_val)
             .execute(&self.pool)
             .await
             .map_err(|e| map_db_err("Metric", e))?;

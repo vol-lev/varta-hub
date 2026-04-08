@@ -52,7 +52,7 @@ impl UnitRepository for SqliteUnitRepo {
         let unit_val = unit.as_ref();
         sqlx::query_as!(
             UnitRow,
-            "SELECT unit, name, symbol, description FROM cfg_units WHERE unit = ?",
+            "SELECT unit, name, symbol, description FROM cfg_units WHERE unit = $unit",
             unit_val
         )
         .fetch_optional(&self.pool)

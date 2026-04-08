@@ -41,7 +41,7 @@ impl DeviceRepository for SqliteDeviceRepo {
                     mv.id AS "meta_id!", mv.data AS "meta_data!"
              FROM cfg_devices d
              JOIN cfg_meta_values mv ON mv.id = d.device_metavalue_id
-             WHERE d.id = ?"#,
+             WHERE d.id = $id"#,
             id_val
         )
         .fetch_optional(&self.pool)
@@ -58,7 +58,7 @@ impl DeviceRepository for SqliteDeviceRepo {
         let device_type_id = input.device_type_id.into_inner();
         let meta_id = input.metadata.id().into_inner();
         let result = sqlx::query!(
-            "INSERT INTO cfg_devices (device_type_id, device_metavalue_id) VALUES (?, ?)",
+            "INSERT INTO cfg_devices (device_type_id, device_metavalue_id) VALUES ($device_type_id, $meta_id)",
             device_type_id,
             meta_id
         )
@@ -74,7 +74,7 @@ impl DeviceRepository for SqliteDeviceRepo {
         let device_type_id = input.device_type_id.into_inner();
         let meta_id = input.metadata.id().into_inner();
         sqlx::query!(
-            "UPDATE cfg_devices SET device_type_id = ?, device_metavalue_id = ? WHERE id = ?",
+            "UPDATE cfg_devices SET device_type_id = $device_type_id, device_metavalue_id = $meta_id WHERE id = $id",
             device_type_id,
             meta_id,
             id_val
@@ -87,7 +87,7 @@ impl DeviceRepository for SqliteDeviceRepo {
 
     async fn delete(&self, id: DeviceId) -> DomainResult<u64> {
         let id_val = id.into_inner();
-        let result = sqlx::query!("DELETE FROM cfg_devices WHERE id = ?", id_val)
+        let result = sqlx::query!("DELETE FROM cfg_devices WHERE id = $id", id_val)
             .execute(&self.pool)
             .await
             .map_err(|e| map_db_err("Device", e))?;

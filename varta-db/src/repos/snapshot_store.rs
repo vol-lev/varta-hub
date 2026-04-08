@@ -44,7 +44,7 @@ impl SnapshotStore for SqliteSnapshotStore {
         let data =
             serde_json::to_string(instant).map_err(|e| DomainError::Internal(Box::new(e)))?;
         let result = sqlx::query!(
-            "INSERT OR REPLACE INTO snap_instants (tick_ts, data) VALUES (?, ?)",
+            "INSERT OR REPLACE INTO snap_instants (tick_ts, data) VALUES ($tick_ts, $data)",
             tick_ts,
             data
         )

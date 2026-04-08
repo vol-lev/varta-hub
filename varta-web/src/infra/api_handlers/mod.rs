@@ -2,7 +2,7 @@ pub mod error;
 pub mod health;
 pub mod openapi;
 
-use axum::{Router, http};
+use axum::{Extension, Router, http};
 use openapi::ApiDoc;
 use tower_http::classify::ServerErrorsFailureClass;
 use tower_http::request_id::{MakeRequestUuid, PropagateRequestIdLayer, SetRequestIdLayer};
@@ -12,17 +12,24 @@ use utoipa::OpenApi;
 use utoipa_axum::router::OpenApiRouter;
 use utoipa_swagger_ui::SwaggerUi;
 
+use crate::app::state_keeper::StateHandle;
+
 pub fn router() -> (Router, utoipa::openapi::OpenApi) {
     let app = OpenApiRouter::with_openapi(ApiDoc::openapi()).merge(health::router());
     app.split_for_parts()
 }
 
-pub async fn serve<F>(listener: tokio::net::TcpListener, shutdown_signal: F) -> anyhow::Result<()>
+pub async fn serve<F>(
+    listener: tokio::net::TcpListener,
+    shutdown_signal: F,
+    state: StateHandle,
+) -> anyhow::Result<()>
 where
     F: std::future::Future<Output = ()> + Send + 'static,
 {
     let (app, spec) = router();
     let app = app
+        .layer(Extension(state))
         .merge(SwaggerUi::new("/swagger-ui").url("/openapi.json", spec))
         .layer(PropagateRequestIdLayer::x_request_id())
         .layer(

@@ -6,6 +6,7 @@ edition = "2024"
 [dependencies]
 varta-domain = { workspace = true }
 varta-db     = { workspace = true }
+varta-mqtt   = { workspace = true }
 anyhow       = { workspace = true }
 serde        = { workspace = true }
 serde_json   = { workspace = true }

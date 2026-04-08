@@ -31,16 +31,22 @@ impl SnapshotStore for SqliteSnapshotStore {
         match row {
             None => Ok(SystemInstant::empty()),
             Some(row) => {
+                // Deserialize from JSON; tick_ts in JSON matches DB column (they're written together).
                 let mut instant: SystemInstant = serde_json::from_str(&row.data)
                     .map_err(|e| DomainError::Internal(Box::new(e)))?;
-                instant.tick_ts = from_ts(row.tick_ts);
+                // Ensure tick_ts reflects the authoritative DB value.
+                let db_tick_ts = from_ts(row.tick_ts);
+                if instant.tick_ts() != db_tick_ts {
+                    let readings = instant.readings().clone();
+                    instant = SystemInstant::new(db_tick_ts, readings);
+                }
                 Ok(instant)
             }
         }
     }
 
     async fn save(&self, instant: &SystemInstant) -> DomainResult<u64> {
-        let tick_ts = instant.tick_ts.timestamp();
+        let tick_ts = instant.tick_ts().timestamp();
         let data =
             serde_json::to_string(instant).map_err(|e| DomainError::Internal(Box::new(e)))?;
         let result = sqlx::query!(

@@ -24,11 +24,11 @@ impl DeviceRow {
     pub fn into_domain(self) -> DomainResult<Device> {
         let tags: HashMap<String, String> = serde_json::from_str(&self.meta_data)
             .map_err(|e| DomainError::Internal(Box::new(e)))?;
-        Ok(Device {
-            id: DeviceId::new(self.id),
-            device_type_id: DeviceTypeId::new(self.device_type_id),
-            metadata: Metadata::new(MetaValueId::new(self.meta_id), tags),
-        })
+        Ok(Device::new(
+            DeviceId::new(self.id),
+            DeviceTypeId::new(self.device_type_id),
+            Metadata::new(MetaValueId::new(self.meta_id), tags),
+        ))
     }
 }
 
@@ -56,12 +56,12 @@ impl DeviceTypeRow {
             _ => None,
         };
 
-        Ok(DeviceType {
-            id: DeviceTypeId::new(self.id),
-            name: DeviceTypeName::new(self.name),
+        Ok(DeviceType::new(
+            DeviceTypeId::new(self.id),
+            DeviceTypeName::new(self.name),
             definition,
             base_metadata,
-        })
+        ))
     }
 }
 
@@ -90,14 +90,14 @@ impl SensorRow {
         let eff_tags: HashMap<String, String> = serde_json::from_str(&self.eff_meta_data)
             .map_err(|e| DomainError::Internal(Box::new(e)))?;
 
-        Ok(Sensor {
-            id: SensorId::new(self.id),
-            device_id: DeviceId::new(self.device_id),
-            key: SensorKey::new(self.key),
-            metric_id: MetricId::new(self.metric_id),
+        Ok(Sensor::new(
+            SensorId::new(self.id),
+            DeviceId::new(self.device_id),
+            SensorKey::new(self.key),
+            MetricId::new(self.metric_id),
             metadata,
-            effective_metadata: Metadata::new(MetaValueId::new(self.eff_meta_id), eff_tags),
-        })
+            Metadata::new(MetaValueId::new(self.eff_meta_id), eff_tags),
+        ))
     }
 }
 
@@ -121,13 +121,13 @@ impl MetricRow {
             _ => None,
         };
 
-        Ok(Metric {
-            id: MetricId::new(self.id),
-            name: MetricName::new(self.name),
-            unit: UnitKey::new(self.unit),
-            measurement_type_id: MeasurementTypeId::try_from(self.measurement_type_id)?,
+        Ok(Metric::new(
+            MetricId::new(self.id),
+            MetricName::new(self.name),
+            UnitKey::new(self.unit),
+            MeasurementTypeId::try_from(self.measurement_type_id)?,
             metadata,
-        })
+        ))
     }
 }
 
@@ -151,14 +151,14 @@ impl MeasurementRow {
 
         let value = extract_sensor_value(self.val_int, self.val_bool, self.val_str, self.val_vec)?;
 
-        Ok(Measurement {
-            tick_ts: from_ts(self.tick_ts),
-            reading_ts: from_ts(self.reading_ts),
-            sensor_id: SensorId::new(self.sensor_id),
-            metadata: Metadata::new(MetaValueId::new(self.meta_id), tags),
-            measurement_type_id: MeasurementTypeId::try_from(self.measurement_type_id)?,
+        Ok(Measurement::new(
+            from_ts(self.tick_ts),
+            from_ts(self.reading_ts),
+            SensorId::new(self.sensor_id),
+            Metadata::new(MetaValueId::new(self.meta_id), tags),
+            MeasurementTypeId::try_from(self.measurement_type_id)?,
             value,
-        })
+        ))
     }
 }
 

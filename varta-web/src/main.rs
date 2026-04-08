@@ -3,6 +3,11 @@ use std::net::SocketAddr;
 use anyhow::Context;
 use clap::Parser;
 use tokio::signal;
+use varta_db::repos::device_repo::SqliteDeviceRepo;
+use varta_db::repos::device_type_repo::SqliteDeviceTypeRepo;
+use varta_db::repos::metadata_repo::SqliteMetadataRepo;
+use varta_db::repos::sensor_repo::SqliteSensorRepo;
+use varta_web::app::state_keeper::StateHandle;
 use varta_web::cli::Cli;
 use varta_web::infra::api_handlers;
 use varta_web::setup::config::build_config;
@@ -29,12 +34,47 @@ async fn main() -> anyhow::Result<()> {
         .await
         .context("failed to run database migrations")?;
 
+    // Build repos and state keeper
+    let (state_handle, keeper) = StateHandle::new(
+        1024,
+        Box::new(SqliteDeviceTypeRepo::new(pool.clone())),
+        Box::new(SqliteDeviceRepo::new(pool.clone())),
+        Box::new(SqliteSensorRepo::new(pool.clone())),
+        Box::new(SqliteMetadataRepo::new(pool.clone())),
+    );
+
+    // Spawn actor (loads from DB, then enters message loop)
+    tokio::spawn(keeper.run());
+
+    // Spawn MQTT subscriber
+    let mqtt_config = varta_mqtt::config::MqttConfig {
+        host: config.mqtt_host.clone(),
+        port: config.mqtt_port,
+        client_id: format!("{}-subscriber", config.app_name),
+        keep_alive_secs: 30,
+    };
+    let subscribe_topic = format!("{}/+", config.mqtt_topic_prefix);
+    let prefix = config.mqtt_topic_prefix.clone();
+    let handle_clone = state_handle.clone();
+    tokio::spawn(async move {
+        varta_mqtt::subscriber::run(&mqtt_config, &subscribe_topic, move |topic, payload| {
+            if let Some((device_name, readings)) =
+                varta_mqtt::bridge::parse_mqtt_message(topic, payload, &prefix)
+            {
+                for (key, value) in readings {
+                    handle_clone.update_sensor_value(device_name.clone(), key, value);
+                }
+            }
+        })
+        .await;
+    });
+
     let addr = SocketAddr::new(config.server_host, config.server_port);
     let listener = tokio::net::TcpListener::bind(addr).await?;
     tracing::info!("listening on http://{addr}");
     tracing::info!("swagger UI at http://{addr}/swagger-ui/");
 
-    api_handlers::serve(listener, shutdown_signal()).await?;
+    api_handlers::serve(listener, shutdown_signal(), state_handle).await?;
     Ok(())
 }
 

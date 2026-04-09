@@ -1,8 +1,12 @@
 use std::collections::HashMap;
 
 use tokio::sync::{mpsc, oneshot};
-use varta_domain::models::device::DeviceAggregate;
-use varta_domain::models::device_type::{CreateDeviceType, DeviceType, DeviceTypeId, SensorKey};
+use varta_domain::models::device::{Device, DeviceAggregate, DeviceId};
+use varta_domain::models::device_type::{
+    CreateDeviceType, DeviceType, DeviceTypeId, SensorKey, UpdateDeviceType,
+};
+use varta_domain::models::metric::MetricId;
+use varta_domain::models::sensor::{Sensor, SensorId};
 use varta_domain::models::snapshot::SystemInstant;
 use varta_domain::models::value::SensorValue;
 use varta_domain::ports::device_repository::DeviceRepository;
@@ -54,6 +58,42 @@ impl StateHandle {
         rx.await.map_err(|_| StateError::ChannelClosed)?
     }
 
+    pub async fn list_device_types(&self) -> Result<Vec<DeviceType>, StateError> {
+        let (tx, rx) = oneshot::channel();
+        self.tx
+            .send(Command::ListDeviceTypes { reply: tx })
+            .await
+            .map_err(|_| StateError::ChannelClosed)?;
+        rx.await.map_err(|_| StateError::ChannelClosed)?
+    }
+
+    pub async fn get_device_type(&self, id: DeviceTypeId) -> Result<DeviceType, StateError> {
+        let (tx, rx) = oneshot::channel();
+        self.tx
+            .send(Command::GetDeviceType { id, reply: tx })
+            .await
+            .map_err(|_| StateError::ChannelClosed)?;
+        rx.await.map_err(|_| StateError::ChannelClosed)?
+    }
+
+    pub async fn update_device_type(&self, input: UpdateDeviceType) -> Result<DeviceType, StateError> {
+        let (tx, rx) = oneshot::channel();
+        self.tx
+            .send(Command::UpdateDeviceType { input, reply: tx })
+            .await
+            .map_err(|_| StateError::ChannelClosed)?;
+        rx.await.map_err(|_| StateError::ChannelClosed)?
+    }
+
+    pub async fn delete_device_type(&self, id: DeviceTypeId) -> Result<(), StateError> {
+        let (tx, rx) = oneshot::channel();
+        self.tx
+            .send(Command::DeleteDeviceType { id, reply: tx })
+            .await
+            .map_err(|_| StateError::ChannelClosed)?;
+        rx.await.map_err(|_| StateError::ChannelClosed)?
+    }
+
     pub async fn register_device(
         &self,
         device_type_id: DeviceTypeId,
@@ -68,6 +108,134 @@ impl StateHandle {
                 metadata_tags,
                 reply: tx,
             })
+            .await
+            .map_err(|_| StateError::ChannelClosed)?;
+        rx.await.map_err(|_| StateError::ChannelClosed)?
+    }
+
+    pub async fn list_devices(&self) -> Result<Vec<Device>, StateError> {
+        let (tx, rx) = oneshot::channel();
+        self.tx
+            .send(Command::ListDevices { reply: tx })
+            .await
+            .map_err(|_| StateError::ChannelClosed)?;
+        rx.await.map_err(|_| StateError::ChannelClosed)?
+    }
+
+    pub async fn get_device(&self, id: DeviceId) -> Result<Device, StateError> {
+        let (tx, rx) = oneshot::channel();
+        self.tx
+            .send(Command::GetDevice { id, reply: tx })
+            .await
+            .map_err(|_| StateError::ChannelClosed)?;
+        rx.await.map_err(|_| StateError::ChannelClosed)?
+    }
+
+    pub async fn update_device(
+        &self,
+        id: DeviceId,
+        name: String,
+        device_type_id: Option<DeviceTypeId>,
+        device_address: Option<String>,
+        is_active: bool,
+        metadata_tags: HashMap<String, String>,
+    ) -> Result<Device, StateError> {
+        let (tx, rx) = oneshot::channel();
+        self.tx
+            .send(Command::UpdateDevice {
+                id,
+                name,
+                device_type_id,
+                device_address,
+                is_active,
+                metadata_tags,
+                reply: tx,
+            })
+            .await
+            .map_err(|_| StateError::ChannelClosed)?;
+        rx.await.map_err(|_| StateError::ChannelClosed)?
+    }
+
+    pub async fn delete_device(&self, id: DeviceId) -> Result<(), StateError> {
+        let (tx, rx) = oneshot::channel();
+        self.tx
+            .send(Command::DeleteDevice { id, reply: tx })
+            .await
+            .map_err(|_| StateError::ChannelClosed)?;
+        rx.await.map_err(|_| StateError::ChannelClosed)?
+    }
+
+    pub async fn get_sensors_for_device(&self, device_id: DeviceId) -> Result<Vec<Sensor>, StateError> {
+        let (tx, rx) = oneshot::channel();
+        self.tx
+            .send(Command::GetSensorsForDevice {
+                device_id,
+                reply: tx,
+            })
+            .await
+            .map_err(|_| StateError::ChannelClosed)?;
+        rx.await.map_err(|_| StateError::ChannelClosed)?
+    }
+
+    pub async fn create_sensor(
+        &self,
+        device_id: DeviceId,
+        key: String,
+        sensor_name: Option<String>,
+        metric_id: MetricId,
+        metadata_tags: Option<HashMap<String, String>>,
+    ) -> Result<Sensor, StateError> {
+        let (tx, rx) = oneshot::channel();
+        self.tx
+            .send(Command::CreateSensor {
+                device_id,
+                key,
+                sensor_name,
+                metric_id,
+                metadata_tags,
+                reply: tx,
+            })
+            .await
+            .map_err(|_| StateError::ChannelClosed)?;
+        rx.await.map_err(|_| StateError::ChannelClosed)?
+    }
+
+    pub async fn get_sensor(&self, id: SensorId) -> Result<Sensor, StateError> {
+        let (tx, rx) = oneshot::channel();
+        self.tx
+            .send(Command::GetSensor { id, reply: tx })
+            .await
+            .map_err(|_| StateError::ChannelClosed)?;
+        rx.await.map_err(|_| StateError::ChannelClosed)?
+    }
+
+    pub async fn update_sensor(
+        &self,
+        id: SensorId,
+        key: String,
+        sensor_name: Option<String>,
+        metric_id: MetricId,
+        metadata_tags: Option<HashMap<String, String>>,
+    ) -> Result<Sensor, StateError> {
+        let (tx, rx) = oneshot::channel();
+        self.tx
+            .send(Command::UpdateSensor {
+                id,
+                key,
+                sensor_name,
+                metric_id,
+                metadata_tags,
+                reply: tx,
+            })
+            .await
+            .map_err(|_| StateError::ChannelClosed)?;
+        rx.await.map_err(|_| StateError::ChannelClosed)?
+    }
+
+    pub async fn delete_sensor(&self, id: SensorId) -> Result<(), StateError> {
+        let (tx, rx) = oneshot::channel();
+        self.tx
+            .send(Command::DeleteSensor { id, reply: tx })
             .await
             .map_err(|_| StateError::ChannelClosed)?;
         rx.await.map_err(|_| StateError::ChannelClosed)?

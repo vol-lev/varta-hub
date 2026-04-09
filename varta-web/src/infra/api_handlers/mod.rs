@@ -1,6 +1,13 @@
 pub mod error;
+pub mod device_types;
+pub mod devices;
 pub mod health;
+pub mod metrics;
 pub mod openapi;
+pub mod sensors;
+pub mod units;
+
+use std::sync::Arc;
 
 use axum::{Extension, Router, http};
 use openapi::ApiDoc;
@@ -11,11 +18,20 @@ use tracing::{Span, field};
 use utoipa::OpenApi;
 use utoipa_axum::router::OpenApiRouter;
 use utoipa_swagger_ui::SwaggerUi;
+use varta_domain::ports::metadata_repository::MetadataRepository;
+use varta_domain::ports::metric_repository::MetricRepository;
+use varta_domain::ports::unit_repository::UnitRepository;
 
 use crate::app::state_keeper::StateHandle;
 
 pub fn router() -> (Router, utoipa::openapi::OpenApi) {
-    let app = OpenApiRouter::with_openapi(ApiDoc::openapi()).merge(health::router());
+    let app = OpenApiRouter::with_openapi(ApiDoc::openapi())
+        .merge(health::router())
+        .merge(device_types::router())
+        .merge(devices::router())
+        .merge(sensors::router())
+        .merge(metrics::router())
+        .merge(units::router());
     app.split_for_parts()
 }
 
@@ -23,6 +39,9 @@ pub async fn serve<F>(
     listener: tokio::net::TcpListener,
     shutdown_signal: F,
     state: StateHandle,
+    metric_repo: Arc<dyn MetricRepository + Send + Sync>,
+    unit_repo: Arc<dyn UnitRepository + Send + Sync>,
+    metadata_repo: Arc<dyn MetadataRepository + Send + Sync>,
 ) -> anyhow::Result<()>
 where
     F: std::future::Future<Output = ()> + Send + 'static,
@@ -30,6 +49,9 @@ where
     let (app, spec) = router();
     let app = app
         .layer(Extension(state))
+        .layer(Extension(metric_repo))
+        .layer(Extension(unit_repo))
+        .layer(Extension(metadata_repo))
         .merge(SwaggerUi::new("/swagger-ui").url("/openapi.json", spec))
         .layer(PropagateRequestIdLayer::x_request_id())
         .layer(

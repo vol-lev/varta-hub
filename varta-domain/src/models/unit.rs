@@ -45,8 +45,16 @@ impl Unit {
         self.name.as_deref().unwrap_or(self.unit.as_ref())
     }
 
+    pub fn name_opt(&self) -> Option<&str> {
+        self.name.as_deref()
+    }
+
     pub fn symbol(&self) -> &str {
         self.symbol.as_deref().unwrap_or(self.unit.as_ref())
+    }
+
+    pub fn symbol_opt(&self) -> Option<&str> {
+        self.symbol.as_deref()
     }
 
     pub fn description(&self) -> Option<&str> {

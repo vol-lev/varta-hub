@@ -89,6 +89,7 @@ CREATE TABLE cfg_device_types (
 
 CREATE TABLE cfg_devices (
     id INTEGER PRIMARY KEY,
+    name TEXT NOT NULL UNIQUE,
     device_type_id INTEGER,           -- nullable: NULL = quarantine (unidentified device)
     device_metavalue_id INTEGER NOT NULL,
     device_address TEXT UNIQUE,       -- Z2M ieee_address

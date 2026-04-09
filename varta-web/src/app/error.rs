@@ -5,6 +5,8 @@ use varta_domain::error::DomainError;
 pub enum AppError {
     #[error("{0}")]
     Domain(#[from] DomainError),
+    #[error("state error: {0}")]
+    State(#[from] crate::app::state_keeper::StateError),
     #[error("config error: {0}")]
     Config(#[from] config::ConfigError),
     #[error("internal error: {0}")]

@@ -14,8 +14,10 @@ use varta_domain::models::sensor::{Sensor, SensorId};
 use varta_domain::models::unit::UnitId;
 use varta_domain::models::value::SensorValue;
 
+#[derive(sqlx::FromRow)]
 pub(crate) struct DeviceRow {
     pub id: i64,
+    pub name: String,
     pub device_type_id: Option<i64>,
     pub device_address: Option<String>,
     pub is_active: i64,
@@ -29,6 +31,7 @@ impl DeviceRow {
             .map_err(|e| DomainError::Internal(Box::new(e)))?;
         Ok(Device::new(
             DeviceId::new(self.id),
+            self.name,
             self.device_type_id.map(DeviceTypeId::new),
             self.device_address,
             self.is_active != 0,

@@ -1,4 +1,5 @@
 use std::net::SocketAddr;
+use std::sync::Arc;
 
 use anyhow::Context;
 use clap::Parser;
@@ -6,7 +7,12 @@ use tokio::signal;
 use varta_db::repos::device_repo::SqliteDeviceRepo;
 use varta_db::repos::device_type_repo::SqliteDeviceTypeRepo;
 use varta_db::repos::metadata_repo::SqliteMetadataRepo;
+use varta_db::repos::metric_repo::SqliteMetricRepo;
 use varta_db::repos::sensor_repo::SqliteSensorRepo;
+use varta_db::repos::unit_repo::SqliteUnitRepo;
+use varta_domain::ports::metadata_repository::MetadataRepository;
+use varta_domain::ports::metric_repository::MetricRepository;
+use varta_domain::ports::unit_repository::UnitRepository;
 use varta_web::app::state_keeper::StateHandle;
 use varta_web::cli::Cli;
 use varta_web::infra::api_handlers;
@@ -46,6 +52,13 @@ async fn main() -> anyhow::Result<()> {
     // Spawn actor (loads from DB, then enters message loop)
     tokio::spawn(keeper.run());
 
+    let metric_repo: Arc<dyn MetricRepository + Send + Sync> =
+        Arc::new(SqliteMetricRepo::new(pool.clone()));
+    let unit_repo: Arc<dyn UnitRepository + Send + Sync> =
+        Arc::new(SqliteUnitRepo::new(pool.clone()));
+    let metadata_repo: Arc<dyn MetadataRepository + Send + Sync> =
+        Arc::new(SqliteMetadataRepo::new(pool.clone()));
+
     // Spawn MQTT subscriber
     let mqtt_config = varta_mqtt::config::MqttConfig {
         host: config.mqtt_host.clone(),
@@ -77,7 +90,15 @@ async fn main() -> anyhow::Result<()> {
     tracing::info!("listening on http://{addr}");
     tracing::info!("swagger UI at http://{addr}/swagger-ui/");
 
-    api_handlers::serve(listener, shutdown_signal(), state_handle).await?;
+    api_handlers::serve(
+        listener,
+        shutdown_signal(),
+        state_handle,
+        metric_repo,
+        unit_repo,
+        metadata_repo,
+    )
+    .await?;
     Ok(())
 }
 

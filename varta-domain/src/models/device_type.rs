@@ -52,6 +52,7 @@ pub struct DeviceType {
     #[serde(default)]
     definition: Vec<SensorDefinition>,
     base_metadata: Option<Metadata>,
+    model_id: Option<String>,
 }
 
 impl DeviceType {
@@ -60,12 +61,14 @@ impl DeviceType {
         name: DeviceTypeName,
         definition: Vec<SensorDefinition>,
         base_metadata: Option<Metadata>,
+        model_id: Option<String>,
     ) -> Self {
         Self {
             id,
             name,
             definition,
             base_metadata,
+            model_id,
         }
     }
 
@@ -83,6 +86,10 @@ impl DeviceType {
 
     pub fn base_metadata(&self) -> Option<&Metadata> {
         self.base_metadata.as_ref()
+    }
+
+    pub fn model_id(&self) -> Option<&str> {
+        self.model_id.as_deref()
     }
 
     pub fn validate(&self) -> crate::error::DomainResult<()> {
@@ -107,6 +114,7 @@ pub struct CreateDeviceType {
     #[serde(default)]
     pub definition: Vec<SensorDefinition>,
     pub base_metadata: Option<Metadata>,
+    pub model_id: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -117,6 +125,7 @@ pub struct UpdateDeviceType {
     #[serde(default)]
     pub definition: Vec<SensorDefinition>,
     pub base_metadata: Option<Metadata>,
+    pub model_id: Option<String>,
 }
 
 impl AsWritable for DeviceType {
@@ -127,6 +136,7 @@ impl AsWritable for DeviceType {
             name: self.name().clone(),
             definition: self.definition().clone(),
             base_metadata: self.base_metadata().cloned(),
+            model_id: self.model_id.clone(),
         }
     }
 }

@@ -19,6 +19,8 @@ pub enum StateError {
     DuplicateDeviceType(String),
     #[error("duplicate device: {0}")]
     DuplicateDevice(String),
+    #[error("device {0:?} is already active")]
+    AlreadyActive(varta_domain::models::device::DeviceId),
     #[error(transparent)]
     Domain(#[from] DomainError),
     #[error("actor channel closed")]
@@ -35,6 +37,10 @@ pub enum Command {
         device_name: String,
         metadata_tags: HashMap<String, String>,
         reply: oneshot::Sender<Result<DeviceAggregate, StateError>>,
+    },
+    AnnounceDevice {
+        device_address: String,
+        friendly_name: String,
     },
     UpdateSensorValue {
         device_name: String,

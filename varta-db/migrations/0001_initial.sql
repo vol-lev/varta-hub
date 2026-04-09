@@ -77,13 +77,16 @@ CREATE TABLE cfg_device_types (
     name TEXT NOT NULL UNIQUE,
     definition TEXT, -- JSON structure of capabilities
     base_metavalue_id INTEGER,
+    model_id TEXT UNIQUE,             -- Z2M model identifier, e.g. "WSDCGQ11LM"
     FOREIGN KEY (base_metavalue_id) REFERENCES cfg_meta_values (id)
 ) STRICT;
 
 CREATE TABLE cfg_devices (
     id INTEGER PRIMARY KEY,
-    device_type_id INTEGER NOT NULL,
+    device_type_id INTEGER,           -- nullable: NULL = quarantine (unidentified device)
     device_metavalue_id INTEGER NOT NULL,
+    device_address TEXT UNIQUE,       -- Z2M ieee_address
+    is_active INTEGER NOT NULL DEFAULT 1,
     FOREIGN KEY (device_type_id) REFERENCES cfg_device_types (id),
     FOREIGN KEY (device_metavalue_id) REFERENCES cfg_meta_values (id)
 ) STRICT;
@@ -93,6 +96,7 @@ CREATE TABLE cfg_sensors (
     device_id INTEGER NOT NULL,
     metric_id INTEGER NOT NULL,
     key TEXT NOT NULL,
+    sensor_name TEXT,                 -- human-readable name
     sensor_metavalue_id INTEGER,
     effective_metavalue_id INTEGER NOT NULL,
     FOREIGN KEY (device_id) REFERENCES cfg_devices (id),

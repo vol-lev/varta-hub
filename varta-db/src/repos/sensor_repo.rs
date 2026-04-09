@@ -24,7 +24,7 @@ impl SensorRepository for SqliteSensorRepo {
         let rows = sqlx::query_as!(
             SensorRow,
             r#"SELECT s.id AS "id!", s.device_id AS "device_id!", s.key AS "key!",
-                    s.metric_id AS "metric_id!",
+                    s.sensor_name, s.metric_id AS "metric_id!",
                     smv.id AS sensor_meta_id,
                     smv.data AS sensor_meta_data,
                     emv.id AS "eff_meta_id!", emv.data AS "eff_meta_data!"
@@ -43,7 +43,7 @@ impl SensorRepository for SqliteSensorRepo {
         sqlx::query_as!(
             SensorRow,
             r#"SELECT s.id AS "id!", s.device_id AS "device_id!", s.key AS "key!",
-                    s.metric_id AS "metric_id!",
+                    s.sensor_name, s.metric_id AS "metric_id!",
                     smv.id AS sensor_meta_id,
                     smv.data AS sensor_meta_data,
                     emv.id AS "eff_meta_id!", emv.data AS "eff_meta_data!"
@@ -68,7 +68,7 @@ impl SensorRepository for SqliteSensorRepo {
         let rows = sqlx::query_as!(
             SensorRow,
             r#"SELECT s.id AS "id!", s.device_id AS "device_id!", s.key AS "key!",
-                    s.metric_id AS "metric_id!",
+                    s.sensor_name, s.metric_id AS "metric_id!",
                     smv.id AS sensor_meta_id,
                     smv.data AS sensor_meta_data,
                     emv.id AS "eff_meta_id!", emv.data AS "eff_meta_data!"
@@ -87,13 +87,15 @@ impl SensorRepository for SqliteSensorRepo {
     async fn create(&self, input: &CreateSensor) -> DomainResult<Sensor> {
         let device_id = input.device_id.into_inner();
         let key = input.key.clone().into_inner();
+        let sensor_name = input.sensor_name.as_deref();
         let metric_id = input.metric_id.into_inner();
         let sensor_meta_id = input.metadata.as_ref().map(|m| m.id().into_inner());
         let eff_meta_id = input.effective_metadata.id().into_inner();
         let result = sqlx::query!(
-            "INSERT INTO cfg_sensors (device_id, key, metric_id, sensor_metavalue_id, effective_metavalue_id) VALUES ($device_id, $key, $metric_id, $sensor_meta_id, $eff_meta_id)",
+            "INSERT INTO cfg_sensors (device_id, key, sensor_name, metric_id, sensor_metavalue_id, effective_metavalue_id) VALUES ($device_id, $key, $sensor_name, $metric_id, $sensor_meta_id, $eff_meta_id)",
             device_id,
             key,
+            sensor_name,
             metric_id,
             sensor_meta_id,
             eff_meta_id
@@ -109,13 +111,15 @@ impl SensorRepository for SqliteSensorRepo {
         let id_val = input.id.into_inner();
         let device_id = input.device_id.into_inner();
         let key = input.key.clone().into_inner();
+        let sensor_name = input.sensor_name.as_deref();
         let metric_id = input.metric_id.into_inner();
         let sensor_meta_id = input.metadata.as_ref().map(|m| m.id().into_inner());
         let eff_meta_id = input.effective_metadata.id().into_inner();
         sqlx::query!(
-            "UPDATE cfg_sensors SET device_id = $device_id, key = $key, metric_id = $metric_id, sensor_metavalue_id = $sensor_meta_id, effective_metavalue_id = $eff_meta_id WHERE id = $id",
+            "UPDATE cfg_sensors SET device_id = $device_id, key = $key, sensor_name = $sensor_name, metric_id = $metric_id, sensor_metavalue_id = $sensor_meta_id, effective_metavalue_id = $eff_meta_id WHERE id = $id",
             device_id,
             key,
+            sensor_name,
             metric_id,
             sensor_meta_id,
             eff_meta_id,

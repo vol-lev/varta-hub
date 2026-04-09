@@ -15,7 +15,9 @@ use varta_domain::models::value::SensorValue;
 
 pub(crate) struct DeviceRow {
     pub id: i64,
-    pub device_type_id: i64,
+    pub device_type_id: Option<i64>,
+    pub device_address: Option<String>,
+    pub is_active: i64,
     pub meta_id: i64,
     pub meta_data: String,
 }
@@ -26,7 +28,9 @@ impl DeviceRow {
             .map_err(|e| DomainError::Internal(Box::new(e)))?;
         Ok(Device::new(
             DeviceId::new(self.id),
-            DeviceTypeId::new(self.device_type_id),
+            self.device_type_id.map(DeviceTypeId::new),
+            self.device_address,
+            self.is_active != 0,
             Metadata::new(MetaValueId::new(self.meta_id), tags),
         ))
     }
@@ -36,6 +40,7 @@ pub(crate) struct DeviceTypeRow {
     pub id: i64,
     pub name: String,
     pub definition: Option<String>,
+    pub model_id: Option<String>,
     pub meta_id: Option<i64>,
     pub meta_data: Option<String>,
 }
@@ -61,6 +66,7 @@ impl DeviceTypeRow {
             DeviceTypeName::new(self.name),
             definition,
             base_metadata,
+            self.model_id,
         ))
     }
 }
@@ -69,6 +75,7 @@ pub(crate) struct SensorRow {
     pub id: i64,
     pub device_id: i64,
     pub key: String,
+    pub sensor_name: Option<String>,
     pub metric_id: i64,
     pub sensor_meta_id: Option<i64>,
     pub sensor_meta_data: Option<String>,
@@ -94,6 +101,7 @@ impl SensorRow {
             SensorId::new(self.id),
             DeviceId::new(self.device_id),
             SensorKey::new(self.key),
+            self.sensor_name,
             MetricId::new(self.metric_id),
             metadata,
             Metadata::new(MetaValueId::new(self.eff_meta_id), eff_tags),

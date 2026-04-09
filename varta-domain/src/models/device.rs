@@ -14,15 +14,25 @@ pub struct DeviceId(i64);
 #[serde(rename_all = "camelCase")]
 pub struct Device {
     id: DeviceId,
-    device_type_id: DeviceTypeId,
+    device_type_id: Option<DeviceTypeId>,
+    device_address: Option<String>,
+    is_active: bool,
     metadata: Metadata,
 }
 
 impl Device {
-    pub fn new(id: DeviceId, device_type_id: DeviceTypeId, metadata: Metadata) -> Self {
+    pub fn new(
+        id: DeviceId,
+        device_type_id: Option<DeviceTypeId>,
+        device_address: Option<String>,
+        is_active: bool,
+        metadata: Metadata,
+    ) -> Self {
         Self {
             id,
             device_type_id,
+            device_address,
+            is_active,
             metadata,
         }
     }
@@ -31,8 +41,16 @@ impl Device {
         self.id
     }
 
-    pub fn device_type_id(&self) -> DeviceTypeId {
+    pub fn device_type_id(&self) -> Option<DeviceTypeId> {
         self.device_type_id
+    }
+
+    pub fn device_address(&self) -> Option<&str> {
+        self.device_address.as_deref()
+    }
+
+    pub fn is_active(&self) -> bool {
+        self.is_active
     }
 
     pub fn metadata(&self) -> &Metadata {
@@ -43,7 +61,9 @@ impl Device {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CreateDevice {
-    pub device_type_id: DeviceTypeId,
+    pub device_type_id: Option<DeviceTypeId>,
+    pub device_address: Option<String>,
+    pub is_active: bool,
     pub metadata: Metadata,
 }
 
@@ -51,7 +71,9 @@ pub struct CreateDevice {
 #[serde(rename_all = "camelCase")]
 pub struct UpdateDevice {
     pub id: DeviceId,
-    pub device_type_id: DeviceTypeId,
+    pub device_type_id: Option<DeviceTypeId>,
+    pub device_address: Option<String>,
+    pub is_active: bool,
     pub metadata: Metadata,
 }
 
@@ -90,6 +112,8 @@ impl AsWritable for Device {
         UpdateDevice {
             id: self.id(),
             device_type_id: self.device_type_id(),
+            device_address: self.device_address.clone(),
+            is_active: self.is_active,
             metadata: self.metadata().clone(),
         }
     }

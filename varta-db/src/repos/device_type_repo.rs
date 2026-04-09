@@ -24,7 +24,7 @@ impl DeviceTypeRepository for SqliteDeviceTypeRepo {
     async fn get_all(&self) -> DomainResult<Vec<DeviceType>> {
         let rows = sqlx::query_as!(
             DeviceTypeRow,
-            r#"SELECT dt.id AS "id!", dt.name AS "name!", dt.definition,
+            r#"SELECT dt.id AS "id!", dt.name AS "name!", dt.definition, dt.model_id,
                     mv.id AS meta_id, mv.data AS meta_data
              FROM cfg_device_types dt
              LEFT JOIN cfg_meta_values mv ON mv.id = dt.base_metavalue_id"#
@@ -39,7 +39,7 @@ impl DeviceTypeRepository for SqliteDeviceTypeRepo {
         let id_val = id.into_inner();
         sqlx::query_as!(
             DeviceTypeRow,
-            r#"SELECT dt.id AS "id!", dt.name AS "name!", dt.definition,
+            r#"SELECT dt.id AS "id!", dt.name AS "name!", dt.definition, dt.model_id,
                     mv.id AS meta_id, mv.data AS meta_data
              FROM cfg_device_types dt
              LEFT JOIN cfg_meta_values mv ON mv.id = dt.base_metavalue_id
@@ -67,11 +67,13 @@ impl DeviceTypeRepository for SqliteDeviceTypeRepo {
             )
         };
         let meta_id = input.base_metadata.as_ref().map(|m| m.id().into_inner());
+        let model_id = input.model_id.as_deref();
         let result = sqlx::query!(
-            "INSERT INTO cfg_device_types (name, definition, base_metavalue_id) VALUES ($name, $definition, $meta_id)",
+            "INSERT INTO cfg_device_types (name, definition, base_metavalue_id, model_id) VALUES ($name, $definition, $meta_id, $model_id)",
             name,
             definition,
-            meta_id
+            meta_id,
+            model_id
         )
         .execute(&self.pool)
         .await
@@ -92,11 +94,13 @@ impl DeviceTypeRepository for SqliteDeviceTypeRepo {
             )
         };
         let meta_id = input.base_metadata.as_ref().map(|m| m.id().into_inner());
+        let model_id = input.model_id.as_deref();
         sqlx::query!(
-            "UPDATE cfg_device_types SET name = $name, definition = $definition, base_metavalue_id = $meta_id WHERE id = $id",
+            "UPDATE cfg_device_types SET name = $name, definition = $definition, base_metavalue_id = $meta_id, model_id = $model_id WHERE id = $id",
             name,
             definition,
             meta_id,
+            model_id,
             id_val
         )
         .execute(&self.pool)

@@ -22,8 +22,8 @@ impl DeviceRepository for SqliteDeviceRepo {
     async fn get_all(&self) -> DomainResult<Vec<Device>> {
         let rows = sqlx::query_as!(
             DeviceRow,
-            r#"SELECT d.id AS "id!", d.device_type_id AS "device_type_id!",
-                    mv.id AS "meta_id!", mv.data AS "meta_data!"
+            r#"SELECT d.id AS "id!", d.device_type_id, d.device_address,
+                    d.is_active AS "is_active!", mv.id AS "meta_id!", mv.data AS "meta_data!"
              FROM cfg_devices d
              JOIN cfg_meta_values mv ON mv.id = d.device_metavalue_id"#
         )
@@ -37,8 +37,8 @@ impl DeviceRepository for SqliteDeviceRepo {
         let id_val = id.into_inner();
         sqlx::query_as!(
             DeviceRow,
-            r#"SELECT d.id AS "id!", d.device_type_id AS "device_type_id!",
-                    mv.id AS "meta_id!", mv.data AS "meta_data!"
+            r#"SELECT d.id AS "id!", d.device_type_id, d.device_address,
+                    d.is_active AS "is_active!", mv.id AS "meta_id!", mv.data AS "meta_data!"
              FROM cfg_devices d
              JOIN cfg_meta_values mv ON mv.id = d.device_metavalue_id
              WHERE d.id = $id"#,
@@ -54,13 +54,34 @@ impl DeviceRepository for SqliteDeviceRepo {
         .into_domain()
     }
 
+    async fn get_by_device_address(&self, device_address: &str) -> DomainResult<Option<Device>> {
+        sqlx::query_as!(
+            DeviceRow,
+            r#"SELECT d.id AS "id!", d.device_type_id, d.device_address,
+                    d.is_active AS "is_active!", mv.id AS "meta_id!", mv.data AS "meta_data!"
+             FROM cfg_devices d
+             JOIN cfg_meta_values mv ON mv.id = d.device_metavalue_id
+             WHERE d.device_address = $device_address"#,
+            device_address
+        )
+        .fetch_optional(&self.pool)
+        .await
+        .map_err(|e| map_db_err("Device", e))?
+        .map(DeviceRow::into_domain)
+        .transpose()
+    }
+
     async fn create(&self, input: &CreateDevice) -> DomainResult<Device> {
-        let device_type_id = input.device_type_id.into_inner();
+        let device_type_id = input.device_type_id.map(|id| id.into_inner());
         let meta_id = input.metadata.id().into_inner();
+        let device_address = input.device_address.as_deref();
+        let is_active = i64::from(input.is_active);
         let result = sqlx::query!(
-            "INSERT INTO cfg_devices (device_type_id, device_metavalue_id) VALUES ($device_type_id, $meta_id)",
+            "INSERT INTO cfg_devices (device_type_id, device_metavalue_id, device_address, is_active) VALUES ($device_type_id, $meta_id, $device_address, $is_active)",
             device_type_id,
-            meta_id
+            meta_id,
+            device_address,
+            is_active
         )
         .execute(&self.pool)
         .await
@@ -71,12 +92,16 @@ impl DeviceRepository for SqliteDeviceRepo {
 
     async fn update(&self, input: &UpdateDevice) -> DomainResult<Device> {
         let id_val = input.id.into_inner();
-        let device_type_id = input.device_type_id.into_inner();
+        let device_type_id = input.device_type_id.map(|id| id.into_inner());
         let meta_id = input.metadata.id().into_inner();
+        let device_address = input.device_address.as_deref();
+        let is_active = i64::from(input.is_active);
         sqlx::query!(
-            "UPDATE cfg_devices SET device_type_id = $device_type_id, device_metavalue_id = $meta_id WHERE id = $id",
+            "UPDATE cfg_devices SET device_type_id = $device_type_id, device_metavalue_id = $meta_id, device_address = $device_address, is_active = $is_active WHERE id = $id",
             device_type_id,
             meta_id,
+            device_address,
+            is_active,
             id_val
         )
         .execute(&self.pool)

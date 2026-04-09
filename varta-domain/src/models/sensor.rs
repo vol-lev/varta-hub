@@ -17,6 +17,7 @@ pub struct Sensor {
     id: SensorId,
     device_id: DeviceId,
     key: SensorKey,
+    sensor_name: Option<String>,
     metric_id: MetricId,
     metadata: Option<Metadata>,
     effective_metadata: Metadata,
@@ -27,6 +28,7 @@ impl Sensor {
         id: SensorId,
         device_id: DeviceId,
         key: SensorKey,
+        sensor_name: Option<String>,
         metric_id: MetricId,
         metadata: Option<Metadata>,
         effective_metadata: Metadata,
@@ -35,6 +37,7 @@ impl Sensor {
             id,
             device_id,
             key,
+            sensor_name,
             metric_id,
             metadata,
             effective_metadata,
@@ -51,6 +54,10 @@ impl Sensor {
 
     pub fn key(&self) -> &SensorKey {
         &self.key
+    }
+
+    pub fn sensor_name(&self) -> Option<&str> {
+        self.sensor_name.as_deref()
     }
 
     pub fn metric_id(&self) -> MetricId {
@@ -71,6 +78,7 @@ impl Sensor {
 pub struct CreateSensor {
     pub device_id: DeviceId,
     pub key: SensorKey,
+    pub sensor_name: Option<String>,
     pub metric_id: MetricId,
     pub metadata: Option<Metadata>,
     pub effective_metadata: Metadata,
@@ -82,6 +90,7 @@ pub struct UpdateSensor {
     pub id: SensorId,
     pub device_id: DeviceId,
     pub key: SensorKey,
+    pub sensor_name: Option<String>,
     pub metric_id: MetricId,
     pub metadata: Option<Metadata>,
     pub effective_metadata: Metadata,
@@ -94,6 +103,7 @@ impl AsWritable for Sensor {
             id: self.id(),
             device_id: self.device_id(),
             key: self.key().clone(),
+            sensor_name: self.sensor_name.clone(),
             metric_id: self.metric_id(),
             metadata: self.metadata().cloned(),
             effective_metadata: self.effective_metadata().clone(),

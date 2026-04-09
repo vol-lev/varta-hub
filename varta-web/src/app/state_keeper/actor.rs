@@ -28,9 +28,10 @@ impl StateKeeper {
     pub async fn run(mut self) {
         self.load_from_db().await;
         info!(
-            "StateKeeper ready: {} device types, {} devices",
+            "StateKeeper ready: {} device types, {} devices, {} quarantined",
             self.state.device_types.len(),
-            self.state.devices.len()
+            self.state.devices.len(),
+            self.state.quarantine.len(),
         );
         while let Some(cmd) = self.rx.recv().await {
             self.handle(cmd).await;
@@ -50,6 +51,13 @@ impl StateKeeper {
         match self.device_repo.get_all().await {
             Ok(devices) => {
                 for device in devices {
+                    if !device.is_active() {
+                        if let Some(addr) = device.device_address() {
+                            self.state.quarantine.insert(addr.to_string(), device.id());
+                        }
+                        continue;
+                    }
+
                     let device_id = device.id();
                     let name = device
                         .metadata()
@@ -93,6 +101,12 @@ impl StateKeeper {
                     .do_register_device(device_type_id, device_name, metadata_tags)
                     .await;
                 let _ = reply.send(result);
+            }
+            Command::AnnounceDevice {
+                device_address,
+                friendly_name,
+            } => {
+                self.do_announce_device(device_address, friendly_name).await;
             }
             Command::UpdateSensorValue {
                 device_name,
@@ -148,7 +162,9 @@ impl StateKeeper {
         let device = self
             .device_repo
             .create(&CreateDevice {
-                device_type_id,
+                device_type_id: Some(device_type_id),
+                device_address: None,
+                is_active: true,
                 metadata: device_metadata.clone(),
             })
             .await?;
@@ -172,6 +188,7 @@ impl StateKeeper {
                 .create(&CreateSensor {
                     device_id: device.id(),
                     key: sensor_def.key().clone(),
+                    sensor_name: Some(sensor_def.key().clone().into_inner()),
                     metric_id,
                     metadata: None,
                     effective_metadata,
@@ -188,6 +205,58 @@ impl StateKeeper {
             .insert(device_name.clone(), aggregate.clone());
         self.state.sensor_lookup.insert(device_name, key_map);
         Ok(aggregate)
+    }
+
+    async fn do_announce_device(&mut self, device_address: String, friendly_name: String) {
+        // Already in quarantine — skip
+        if self.state.quarantine.contains_key(&device_address) {
+            return;
+        }
+
+        // Check DB
+        match self.device_repo.get_by_device_address(&device_address).await {
+            Ok(Some(device)) => {
+                if device.is_active() {
+                    // Already a live device — skip
+                    return;
+                }
+                // Inactive but already in DB — add to quarantine index
+                self.state.quarantine.insert(device_address, device.id());
+            }
+            Ok(None) => {
+                // New device — create quarantined record
+                let mut tags = HashMap::new();
+                tags.insert("name".to_string(), friendly_name);
+                let metadata = match self.metadata_repo.upsert(&tags).await {
+                    Ok(m) => m,
+                    Err(e) => {
+                        error!("AnnounceDevice: failed to upsert metadata for {device_address}: {e}");
+                        return;
+                    }
+                };
+                match self
+                    .device_repo
+                    .create(&CreateDevice {
+                        device_type_id: None,
+                        device_address: Some(device_address.clone()),
+                        is_active: false,
+                        metadata,
+                    })
+                    .await
+                {
+                    Ok(device) => {
+                        info!("quarantined new device {device_address}");
+                        self.state.quarantine.insert(device_address, device.id());
+                    }
+                    Err(e) => {
+                        error!("AnnounceDevice: failed to create quarantine record for {device_address}: {e}");
+                    }
+                }
+            }
+            Err(e) => {
+                error!("AnnounceDevice: DB lookup failed for {device_address}: {e}");
+            }
+        }
     }
 
     fn do_update_sensor_value(

@@ -53,7 +53,7 @@ async fn main() -> anyhow::Result<()> {
         client_id: format!("{}-subscriber", config.app_name),
         keep_alive_secs: 30,
     };
-    let subscribe_topic = format!("{}/+", config.mqtt_topic_prefix);
+    let subscribe_topic = format!("{}/#", config.mqtt_topic_prefix);
     let prefix = config.mqtt_topic_prefix.clone();
     let handle_clone = state_handle.clone();
     tokio::spawn(async move {
@@ -64,6 +64,9 @@ async fn main() -> anyhow::Result<()> {
                 for (key, value) in readings {
                     handle_clone.update_sensor_value(device_name.clone(), key, value);
                 }
+            }
+            if let Some(ann) = varta_mqtt::bridge::parse_bridge_event(topic, payload, &prefix) {
+                handle_clone.announce_device(ann.device_address, ann.friendly_name);
             }
         })
         .await;

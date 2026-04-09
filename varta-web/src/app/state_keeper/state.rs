@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 
-use varta_domain::models::device::DeviceAggregate;
+use varta_domain::models::device::{DeviceAggregate, DeviceId};
 use varta_domain::models::device_type::{DeviceType, DeviceTypeId, SensorKey};
 use varta_domain::models::sensor::SensorId;
 use varta_domain::models::snapshot::SystemInstant;
@@ -13,6 +13,8 @@ pub struct HubState {
     /// device_name → sensor_key → sensor_id  (fast-path index for MQTT hot path)
     pub sensor_lookup: HashMap<String, HashMap<SensorKey, SensorId>>,
     pub instant: SystemInstant,
+    /// device_address → DeviceId  (quarantined/unidentified devices)
+    pub quarantine: HashMap<String, DeviceId>,
 }
 
 impl HubState {
@@ -22,6 +24,7 @@ impl HubState {
             devices: HashMap::new(),
             sensor_lookup: HashMap::new(),
             instant: SystemInstant::empty(),
+            quarantine: HashMap::new(),
         }
     }
 }

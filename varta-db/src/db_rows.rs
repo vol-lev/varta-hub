@@ -38,6 +38,7 @@ impl DeviceRow {
 
 pub(crate) struct DeviceTypeRow {
     pub id: i64,
+    pub vendor: String,
     pub name: String,
     pub definition: Option<String>,
     pub model_id: Option<String>,
@@ -63,6 +64,7 @@ impl DeviceTypeRow {
 
         Ok(DeviceType::new(
             DeviceTypeId::new(self.id),
+            self.vendor,
             DeviceTypeName::new(self.name),
             definition,
             base_metadata,
@@ -112,7 +114,7 @@ impl SensorRow {
 pub(crate) struct MetricRow {
     pub id: i64,
     pub name: String,
-    pub unit: String,
+    pub unit: Option<String>,
     pub measurement_type_id: i64,
     pub meta_id: Option<i64>,
     pub meta_data: Option<String>,
@@ -132,7 +134,7 @@ impl MetricRow {
         Ok(Metric::new(
             MetricId::new(self.id),
             MetricName::new(self.name),
-            UnitKey::new(self.unit),
+            self.unit.map(UnitKey::new),
             MeasurementTypeId::try_from(self.measurement_type_id)?,
             metadata,
         ))

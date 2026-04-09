@@ -22,7 +22,7 @@ impl MetricRepository for SqliteMetricRepo {
     async fn get_all(&self) -> DomainResult<Vec<Metric>> {
         let rows = sqlx::query_as!(
             MetricRow,
-            r#"SELECT m.id AS "id!", m.name AS "name!", m.unit AS "unit!", m.measurement_type_id AS "measurement_type_id!",
+            r#"SELECT m.id AS "id!", m.name AS "name!", m.unit, m.measurement_type_id AS "measurement_type_id!",
                     mv.id AS meta_id, mv.data AS meta_data
              FROM cfg_metrics m
              LEFT JOIN cfg_meta_values mv ON mv.id = m.metric_metavalue_id"#
@@ -37,7 +37,7 @@ impl MetricRepository for SqliteMetricRepo {
         let id_val = id.into_inner();
         sqlx::query_as!(
             MetricRow,
-            r#"SELECT m.id AS "id!", m.name AS "name!", m.unit AS "unit!", m.measurement_type_id AS "measurement_type_id!",
+            r#"SELECT m.id AS "id!", m.name AS "name!", m.unit, m.measurement_type_id AS "measurement_type_id!",
                     mv.id AS meta_id, mv.data AS meta_data
              FROM cfg_metrics m
              LEFT JOIN cfg_meta_values mv ON mv.id = m.metric_metavalue_id
@@ -56,7 +56,7 @@ impl MetricRepository for SqliteMetricRepo {
 
     async fn create(&self, input: &CreateMetric) -> DomainResult<Metric> {
         let name = input.name.clone().into_inner();
-        let unit = input.unit.clone().into_inner();
+        let unit = input.unit.as_ref().map(|u| u.clone().into_inner());
         let measurement_type_id: i64 = input.measurement_type_id.into();
         let meta_id = input.metadata.as_ref().map(|m| m.id().into_inner());
         let result = sqlx::query!(
@@ -76,7 +76,7 @@ impl MetricRepository for SqliteMetricRepo {
     async fn update(&self, input: &UpdateMetric) -> DomainResult<Metric> {
         let id_val = input.id.into_inner();
         let name = input.name.clone().into_inner();
-        let unit = input.unit.clone().into_inner();
+        let unit = input.unit.as_ref().map(|u| u.clone().into_inner());
         let measurement_type_id: i64 = input.measurement_type_id.into();
         let meta_id = input.metadata.as_ref().map(|m| m.id().into_inner());
         sqlx::query!(

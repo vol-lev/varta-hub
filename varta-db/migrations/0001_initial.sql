@@ -30,12 +30,13 @@ CREATE TABLE cfg_measurement_types (
 -- Seed Measurement Types
 INSERT INTO cfg_measurement_types (id, name, description) VALUES 
 (0, 'Metric', '1D numerical values'),
-(1, 'Indicator', 'Boolean state'),
-(2, 'Status', 'Categorical labels/enums'),
-(3, 'Vector', 'Vector data'),
-(4, 'Identity', 'Unique identifiers - reserved'),
-(5, 'DateTime', 'Timestamps and date-time values - reserved'),
-(6, 'Duration', 'Time intervals - reserved');
+(1, 'Indicator', 'Boolean state (read-only)'),
+(2, 'Flag', 'Boolean state'),
+(3, 'Status', 'Categorical labels/enums'),
+(4, 'Vector', 'Vector data'),
+(5, 'Identity', 'Unique identifiers - reserved'),
+(6, 'DateTime', 'Timestamps and date-time values - reserved'),
+(7, 'Duration', 'Time intervals - reserved');
 
 -- units of measurement dictionary
 CREATE TABLE cfg_units (
@@ -52,6 +53,7 @@ INSERT INTO cfg_units (unit, name, symbol, description) VALUES
 ('Pa', 'Pascal', 'Pa', 'Pressure in Pascals'),
 ('W', 'Watt', 'W', 'Power in Watts'),
 ('V', 'Volt', 'V', 'Voltage in Volts'),
+('mV', 'Millivolt', 'V', 'Voltage in millivolts'),
 ('A', 'Ampere', 'A', 'Electric current in Amperes'),
 ('Ohm', 'Ohm', 'Ω', 'Electrical resistance in Ohms'),
 ('Ah', 'Ampere-hour', 'Ah', 'Electric charge in Ampere-hours'),
@@ -59,6 +61,8 @@ INSERT INTO cfg_units (unit, name, symbol, description) VALUES
 ('s', 'Second', 's', 'Time in seconds'),
 ('Hz', 'Hertz', 'Hz', 'Frequency in Hertz'),
 ('m/s', 'Meter per second', 'm/s', 'Speed in meters per second'),
+('lqi', 'Link quality index', 'lqi', 'ZigBee signal strength'),
+('ppm', 'Parts per milion', 'ppm', 'Concentration'),
 ('Lux', 'Lux', 'lx', 'Illuminance in Lux');
 
 CREATE TABLE cfg_metrics (
@@ -74,7 +78,8 @@ CREATE TABLE cfg_metrics (
 
 CREATE TABLE cfg_device_types (
     id INTEGER PRIMARY KEY,
-    name TEXT NOT NULL UNIQUE,
+    vendor TEXT NOT NULL,
+    name TEXT NOT NULL,
     definition TEXT, -- JSON structure of capabilities
     base_metavalue_id INTEGER,
     model_id TEXT UNIQUE,             -- Z2M model identifier, e.g. "WSDCGQ11LM"

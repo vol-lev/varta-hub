@@ -7,11 +7,12 @@ use crate::error::DomainError;
 pub enum MeasurementTypeId {
     Metric = 0,
     Indicator = 1,
-    Status = 2,
-    Vector = 3,
-    Identity = 4,
-    DateTime = 5,
-    Duration = 6,
+    Flag = 2,
+    Status = 3,
+    Vector = 4,
+    Identity = 5,
+    DateTime = 6,
+    Duration = 7,
 }
 
 impl From<MeasurementTypeId> for i64 {
@@ -27,11 +28,12 @@ impl TryFrom<i64> for MeasurementTypeId {
         match value {
             0 => Ok(MeasurementTypeId::Metric),
             1 => Ok(MeasurementTypeId::Indicator),
-            2 => Ok(MeasurementTypeId::Status),
-            3 => Ok(MeasurementTypeId::Vector),
-            4 => Ok(MeasurementTypeId::Identity),
-            5 => Ok(MeasurementTypeId::DateTime),
-            6 => Ok(MeasurementTypeId::Duration),
+            2 => Ok(MeasurementTypeId::Flag),
+            3 => Ok(MeasurementTypeId::Status),
+            4 => Ok(MeasurementTypeId::Vector),
+            5 => Ok(MeasurementTypeId::Identity),
+            6 => Ok(MeasurementTypeId::DateTime),
+            7 => Ok(MeasurementTypeId::Duration),
             _ => Err(DomainError::Validation(format!(
                 "unable to convert {value} to MeasurementTypeId"
             ))),

@@ -19,7 +19,7 @@ pub struct UnitKey(String);
 pub struct Metric {
     id: MetricId,
     name: MetricName,
-    unit: UnitKey,
+    unit: Option<UnitKey>,
     measurement_type_id: MeasurementTypeId,
     metadata: Option<Metadata>,
 }
@@ -28,7 +28,7 @@ impl Metric {
     pub fn new(
         id: MetricId,
         name: MetricName,
-        unit: UnitKey,
+        unit: Option<UnitKey>,
         measurement_type_id: MeasurementTypeId,
         metadata: Option<Metadata>,
     ) -> Self {
@@ -49,8 +49,8 @@ impl Metric {
         &self.name
     }
 
-    pub fn unit(&self) -> &UnitKey {
-        &self.unit
+    pub fn unit(&self) -> Option<&UnitKey> {
+        self.unit.as_ref()
     }
 
     pub fn measurement_type_id(&self) -> MeasurementTypeId {
@@ -66,7 +66,7 @@ impl Metric {
 #[serde(rename_all = "camelCase")]
 pub struct CreateMetric {
     pub name: MetricName,
-    pub unit: UnitKey,
+    pub unit: Option<UnitKey>,
     pub measurement_type_id: MeasurementTypeId,
     pub metadata: Option<Metadata>,
 }
@@ -76,7 +76,7 @@ pub struct CreateMetric {
 pub struct UpdateMetric {
     pub id: MetricId,
     pub name: MetricName,
-    pub unit: UnitKey,
+    pub unit: Option<UnitKey>,
     pub measurement_type_id: MeasurementTypeId,
     pub metadata: Option<Metadata>,
 }
@@ -87,7 +87,7 @@ impl AsWritable for Metric {
         UpdateMetric {
             id: self.id(),
             name: self.name().clone(),
-            unit: self.unit().clone(),
+            unit: self.unit().cloned(),
             measurement_type_id: self.measurement_type_id(),
             metadata: self.metadata().cloned(),
         }

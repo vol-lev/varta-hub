@@ -48,6 +48,7 @@ impl SensorDefinition {
 #[serde(rename_all = "camelCase")]
 pub struct DeviceType {
     id: DeviceTypeId,
+    vendor: String,
     name: DeviceTypeName,
     #[serde(default)]
     definition: Vec<SensorDefinition>,
@@ -58,6 +59,7 @@ pub struct DeviceType {
 impl DeviceType {
     pub fn new(
         id: DeviceTypeId,
+        vendor: String,
         name: DeviceTypeName,
         definition: Vec<SensorDefinition>,
         base_metadata: Option<Metadata>,
@@ -65,6 +67,7 @@ impl DeviceType {
     ) -> Self {
         Self {
             id,
+            vendor,
             name,
             definition,
             base_metadata,
@@ -74,6 +77,10 @@ impl DeviceType {
 
     pub fn id(&self) -> DeviceTypeId {
         self.id
+    }
+
+    pub fn vendor(&self) -> &str {
+        &self.vendor
     }
 
     pub fn name(&self) -> &DeviceTypeName {
@@ -110,6 +117,7 @@ impl DeviceType {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CreateDeviceType {
+    pub vendor: String,
     pub name: DeviceTypeName,
     #[serde(default)]
     pub definition: Vec<SensorDefinition>,
@@ -121,6 +129,7 @@ pub struct CreateDeviceType {
 #[serde(rename_all = "camelCase")]
 pub struct UpdateDeviceType {
     pub id: DeviceTypeId,
+    pub vendor: String,
     pub name: DeviceTypeName,
     #[serde(default)]
     pub definition: Vec<SensorDefinition>,
@@ -133,6 +142,7 @@ impl AsWritable for DeviceType {
     fn as_writable(&self) -> UpdateDeviceType {
         UpdateDeviceType {
             id: self.id(),
+            vendor: self.vendor().to_owned(),
             name: self.name().clone(),
             definition: self.definition().clone(),
             base_metadata: self.base_metadata().cloned(),

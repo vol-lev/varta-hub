@@ -214,7 +214,11 @@ impl StateKeeper {
         }
 
         // Check DB
-        match self.device_repo.get_by_device_address(&device_address).await {
+        match self
+            .device_repo
+            .get_by_device_address(&device_address)
+            .await
+        {
             Ok(Some(device)) => {
                 if device.is_active() {
                     // Already a live device — skip
@@ -230,7 +234,9 @@ impl StateKeeper {
                 let metadata = match self.metadata_repo.upsert(&tags).await {
                     Ok(m) => m,
                     Err(e) => {
-                        error!("AnnounceDevice: failed to upsert metadata for {device_address}: {e}");
+                        error!(
+                            "AnnounceDevice: failed to upsert metadata for {device_address}: {e}"
+                        );
                         return;
                     }
                 };
@@ -249,7 +255,9 @@ impl StateKeeper {
                         self.state.quarantine.insert(device_address, device.id());
                     }
                     Err(e) => {
-                        error!("AnnounceDevice: failed to create quarantine record for {device_address}: {e}");
+                        error!(
+                            "AnnounceDevice: failed to create quarantine record for {device_address}: {e}"
+                        );
                     }
                 }
             }

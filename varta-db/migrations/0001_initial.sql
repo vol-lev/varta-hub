@@ -40,9 +40,10 @@ INSERT INTO cfg_measurement_types (id, name, description) VALUES
 
 -- units of measurement dictionary
 CREATE TABLE cfg_units (
-    unit TEXT PRIMARY KEY NOT NULL, -- e.g., 'Celsius', 'Percent'
-    name TEXT, -- e.g., 'Celsius', 'Percentage'
-    symbol TEXT, -- e.g., '°C', '%'
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    unit        TEXT    NOT NULL UNIQUE, -- e.g., 'Celsius', 'Percent'
+    name        TEXT,                    -- e.g., 'Celsius', 'Percentage'
+    symbol      TEXT,                    -- e.g., '°C', '%'
     description TEXT
 ) STRICT;
 
@@ -68,10 +69,10 @@ INSERT INTO cfg_units (unit, name, symbol, description) VALUES
 CREATE TABLE cfg_metrics (
     id INTEGER PRIMARY KEY,    
     name TEXT NOT NULL UNIQUE, -- e.g., 'Temperature', 'BatteryLevel'
-    unit TEXT,    
+    unit_id INTEGER,
     metric_metavalue_id INTEGER,
     measurement_type_id INTEGER NOT NULL,
-    FOREIGN KEY (unit) REFERENCES cfg_units (unit),
+    FOREIGN KEY (unit_id) REFERENCES cfg_units (id),
     FOREIGN KEY (metric_metavalue_id) REFERENCES cfg_meta_values (id),
     FOREIGN KEY (measurement_type_id) REFERENCES cfg_measurement_types (id)
 ) STRICT;

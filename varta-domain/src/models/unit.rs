@@ -1,10 +1,15 @@
+use nutype::nutype;
 use serde::{Deserialize, Serialize};
 
 use super::metric::UnitKey;
 
+#[nutype(derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize))]
+pub struct UnitId(i64);
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Unit {
+    id: UnitId,
     unit: UnitKey,
     name: Option<String>,
     symbol: Option<String>,
@@ -13,17 +18,23 @@ pub struct Unit {
 
 impl Unit {
     pub fn new(
+        id: UnitId,
         unit: UnitKey,
         name: Option<String>,
         symbol: Option<String>,
         description: Option<String>,
     ) -> Self {
         Unit {
+            id,
             unit,
             name,
             symbol,
             description,
         }
+    }
+
+    pub fn id(&self) -> UnitId {
+        self.id
     }
 
     pub fn unit(&self) -> &UnitKey {

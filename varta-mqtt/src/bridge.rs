@@ -100,13 +100,15 @@ mod tests {
 
     #[test]
     fn parse_bridge_event_wrong_topic() {
-        let payload = r#"{"type":"device_joined","data":{"ieee_address":"0xAABB","friendly_name":"x"}}"#;
+        let payload =
+            r#"{"type":"device_joined","data":{"ieee_address":"0xAABB","friendly_name":"x"}}"#;
         assert!(parse_bridge_event("zigbee2mqtt/other/topic", payload, "zigbee2mqtt").is_none());
     }
 
     #[test]
     fn parse_bridge_event_wrong_event_type() {
-        let payload = r#"{"type":"device_leave","data":{"ieee_address":"0xAABB","friendly_name":"x"}}"#;
+        let payload =
+            r#"{"type":"device_leave","data":{"ieee_address":"0xAABB","friendly_name":"x"}}"#;
         assert!(parse_bridge_event("zigbee2mqtt/bridge/event", payload, "zigbee2mqtt").is_none());
     }
 

@@ -9,8 +9,9 @@ use varta_domain::models::device_type::{
 use varta_domain::models::measurement::Measurement;
 use varta_domain::models::measurement_type::MeasurementTypeId;
 use varta_domain::models::metadata::{MetaValueId, Metadata};
-use varta_domain::models::metric::{Metric, MetricId, MetricName, UnitKey};
+use varta_domain::models::metric::{Metric, MetricId, MetricName};
 use varta_domain::models::sensor::{Sensor, SensorId};
+use varta_domain::models::unit::UnitId;
 use varta_domain::models::value::SensorValue;
 
 pub(crate) struct DeviceRow {
@@ -114,7 +115,7 @@ impl SensorRow {
 pub(crate) struct MetricRow {
     pub id: i64,
     pub name: String,
-    pub unit: Option<String>,
+    pub unit_id: Option<i64>,
     pub measurement_type_id: i64,
     pub meta_id: Option<i64>,
     pub meta_data: Option<String>,
@@ -134,7 +135,7 @@ impl MetricRow {
         Ok(Metric::new(
             MetricId::new(self.id),
             MetricName::new(self.name),
-            self.unit.map(UnitKey::new),
+            self.unit_id.map(UnitId::new),
             MeasurementTypeId::try_from(self.measurement_type_id)?,
             metadata,
         ))

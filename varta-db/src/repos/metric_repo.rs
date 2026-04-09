@@ -22,7 +22,7 @@ impl MetricRepository for SqliteMetricRepo {
     async fn get_all(&self) -> DomainResult<Vec<Metric>> {
         let rows = sqlx::query_as!(
             MetricRow,
-            r#"SELECT m.id AS "id!", m.name AS "name!", m.unit, m.measurement_type_id AS "measurement_type_id!",
+            r#"SELECT m.id AS "id!", m.name AS "name!", m.unit_id, m.measurement_type_id AS "measurement_type_id!",
                     mv.id AS meta_id, mv.data AS meta_data
              FROM cfg_metrics m
              LEFT JOIN cfg_meta_values mv ON mv.id = m.metric_metavalue_id"#
@@ -37,7 +37,7 @@ impl MetricRepository for SqliteMetricRepo {
         let id_val = id.into_inner();
         sqlx::query_as!(
             MetricRow,
-            r#"SELECT m.id AS "id!", m.name AS "name!", m.unit, m.measurement_type_id AS "measurement_type_id!",
+            r#"SELECT m.id AS "id!", m.name AS "name!", m.unit_id, m.measurement_type_id AS "measurement_type_id!",
                     mv.id AS meta_id, mv.data AS meta_data
              FROM cfg_metrics m
              LEFT JOIN cfg_meta_values mv ON mv.id = m.metric_metavalue_id
@@ -56,13 +56,13 @@ impl MetricRepository for SqliteMetricRepo {
 
     async fn create(&self, input: &CreateMetric) -> DomainResult<Metric> {
         let name = input.name.clone().into_inner();
-        let unit = input.unit.as_ref().map(|u| u.clone().into_inner());
+        let unit_id = input.unit_id.map(|u| u.into_inner());
         let measurement_type_id: i64 = input.measurement_type_id.into();
         let meta_id = input.metadata.as_ref().map(|m| m.id().into_inner());
         let result = sqlx::query!(
-            "INSERT INTO cfg_metrics (name, unit, measurement_type_id, metric_metavalue_id) VALUES ($name, $unit, $measurement_type_id, $meta_id)",
+            "INSERT INTO cfg_metrics (name, unit_id, measurement_type_id, metric_metavalue_id) VALUES ($name, $unit_id, $measurement_type_id, $meta_id)",
             name,
-            unit,
+            unit_id,
             measurement_type_id,
             meta_id
         )
@@ -76,13 +76,13 @@ impl MetricRepository for SqliteMetricRepo {
     async fn update(&self, input: &UpdateMetric) -> DomainResult<Metric> {
         let id_val = input.id.into_inner();
         let name = input.name.clone().into_inner();
-        let unit = input.unit.as_ref().map(|u| u.clone().into_inner());
+        let unit_id = input.unit_id.map(|u| u.into_inner());
         let measurement_type_id: i64 = input.measurement_type_id.into();
         let meta_id = input.metadata.as_ref().map(|m| m.id().into_inner());
         sqlx::query!(
-            "UPDATE cfg_metrics SET name = $name, unit = $unit, measurement_type_id = $measurement_type_id, metric_metavalue_id = $meta_id WHERE id = $id",
+            "UPDATE cfg_metrics SET name = $name, unit_id = $unit_id, measurement_type_id = $measurement_type_id, metric_metavalue_id = $meta_id WHERE id = $id",
             name,
-            unit,
+            unit_id,
             measurement_type_id,
             meta_id,
             id_val

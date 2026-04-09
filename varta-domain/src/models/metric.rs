@@ -4,6 +4,7 @@ use serde::{Deserialize, Serialize};
 use super::AsWritable;
 use super::measurement_type::MeasurementTypeId;
 use super::metadata::Metadata;
+use super::unit::UnitId;
 
 #[nutype(derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize))]
 pub struct MetricId(i64);
@@ -19,7 +20,7 @@ pub struct UnitKey(String);
 pub struct Metric {
     id: MetricId,
     name: MetricName,
-    unit: Option<UnitKey>,
+    unit_id: Option<UnitId>,
     measurement_type_id: MeasurementTypeId,
     metadata: Option<Metadata>,
 }
@@ -28,14 +29,14 @@ impl Metric {
     pub fn new(
         id: MetricId,
         name: MetricName,
-        unit: Option<UnitKey>,
+        unit_id: Option<UnitId>,
         measurement_type_id: MeasurementTypeId,
         metadata: Option<Metadata>,
     ) -> Self {
         Self {
             id,
             name,
-            unit,
+            unit_id,
             measurement_type_id,
             metadata,
         }
@@ -49,8 +50,8 @@ impl Metric {
         &self.name
     }
 
-    pub fn unit(&self) -> Option<&UnitKey> {
-        self.unit.as_ref()
+    pub fn unit_id(&self) -> Option<UnitId> {
+        self.unit_id
     }
 
     pub fn measurement_type_id(&self) -> MeasurementTypeId {
@@ -66,7 +67,7 @@ impl Metric {
 #[serde(rename_all = "camelCase")]
 pub struct CreateMetric {
     pub name: MetricName,
-    pub unit: Option<UnitKey>,
+    pub unit_id: Option<UnitId>,
     pub measurement_type_id: MeasurementTypeId,
     pub metadata: Option<Metadata>,
 }
@@ -76,7 +77,7 @@ pub struct CreateMetric {
 pub struct UpdateMetric {
     pub id: MetricId,
     pub name: MetricName,
-    pub unit: Option<UnitKey>,
+    pub unit_id: Option<UnitId>,
     pub measurement_type_id: MeasurementTypeId,
     pub metadata: Option<Metadata>,
 }
@@ -87,7 +88,7 @@ impl AsWritable for Metric {
         UpdateMetric {
             id: self.id(),
             name: self.name().clone(),
-            unit: self.unit().cloned(),
+            unit_id: self.unit_id(),
             measurement_type_id: self.measurement_type_id(),
             metadata: self.metadata().cloned(),
         }

@@ -13,18 +13,6 @@ use varta_domain::models::value::SensorValue;
 
 #[derive(Debug, thiserror::Error)]
 pub enum StateError {
-    #[error("unknown device type id {0:?}")]
-    UnknownDeviceType(DeviceTypeId),
-    #[error("unknown device: {0}")]
-    UnknownDevice(String),
-    #[error("unknown sensor key '{0}' on device '{1}'")]
-    UnknownSensor(String, String),
-    #[error("duplicate device type: {0}")]
-    DuplicateDeviceType(String),
-    #[error("duplicate device: {0}")]
-    DuplicateDevice(String),
-    #[error("device {0:?} is already active")]
-    AlreadyActive(varta_domain::models::device::DeviceId),
     #[error(transparent)]
     Domain(#[from] DomainError),
     #[error("actor channel closed")]
@@ -34,38 +22,38 @@ pub enum StateError {
 pub enum Command {
     // Device types
     ListDeviceTypes {
-        reply: oneshot::Sender<Result<Vec<DeviceType>, StateError>>,
+        reply: oneshot::Sender<Result<Vec<DeviceType>, DomainError>>,
     },
     GetDeviceType {
         id: DeviceTypeId,
-        reply: oneshot::Sender<Result<DeviceType, StateError>>,
+        reply: oneshot::Sender<Result<DeviceType, DomainError>>,
     },
     RegisterDeviceType {
         device_type: CreateDeviceType,
-        reply: oneshot::Sender<Result<DeviceType, StateError>>,
+        reply: oneshot::Sender<Result<DeviceType, DomainError>>,
     },
     UpdateDeviceType {
         input: UpdateDeviceType,
-        reply: oneshot::Sender<Result<DeviceType, StateError>>,
+        reply: oneshot::Sender<Result<DeviceType, DomainError>>,
     },
     DeleteDeviceType {
         id: DeviceTypeId,
-        reply: oneshot::Sender<Result<(), StateError>>,
+        reply: oneshot::Sender<Result<(), DomainError>>,
     },
 
     // Devices
     ListDevices {
-        reply: oneshot::Sender<Result<Vec<Device>, StateError>>,
+        reply: oneshot::Sender<Result<Vec<Device>, DomainError>>,
     },
     GetDevice {
         id: DeviceId,
-        reply: oneshot::Sender<Result<Device, StateError>>,
+        reply: oneshot::Sender<Result<Device, DomainError>>,
     },
     RegisterDevice {
         device_type_id: DeviceTypeId,
         device_name: String,
         metadata_tags: HashMap<String, String>,
-        reply: oneshot::Sender<Result<DeviceAggregate, StateError>>,
+        reply: oneshot::Sender<Result<DeviceAggregate, DomainError>>,
     },
     UpdateDevice {
         id: DeviceId,
@@ -74,15 +62,24 @@ pub enum Command {
         device_address: Option<String>,
         is_active: bool,
         metadata_tags: HashMap<String, String>,
-        reply: oneshot::Sender<Result<Device, StateError>>,
+        reply: oneshot::Sender<Result<Device, DomainError>>,
     },
     DeleteDevice {
         id: DeviceId,
-        reply: oneshot::Sender<Result<(), StateError>>,
+        reply: oneshot::Sender<Result<(), DomainError>>,
     },
     GetSensorsForDevice {
         device_id: DeviceId,
-        reply: oneshot::Sender<Result<Vec<Sensor>, StateError>>,
+        reply: oneshot::Sender<Result<Vec<Sensor>, DomainError>>,
+    },
+
+    CreateDevice {
+        name: String,
+        device_type_id: Option<DeviceTypeId>,
+        device_address: Option<String>,
+        is_active: bool,
+        metadata_tags: HashMap<String, String>,
+        reply: oneshot::Sender<Result<Device, DomainError>>,
     },
 
     // Sensors
@@ -92,11 +89,11 @@ pub enum Command {
         sensor_name: Option<String>,
         metric_id: MetricId,
         metadata_tags: Option<HashMap<String, String>>,
-        reply: oneshot::Sender<Result<Sensor, StateError>>,
+        reply: oneshot::Sender<Result<Sensor, DomainError>>,
     },
     GetSensor {
         id: SensorId,
-        reply: oneshot::Sender<Result<Sensor, StateError>>,
+        reply: oneshot::Sender<Result<Sensor, DomainError>>,
     },
     UpdateSensor {
         id: SensorId,
@@ -104,11 +101,14 @@ pub enum Command {
         sensor_name: Option<String>,
         metric_id: MetricId,
         metadata_tags: Option<HashMap<String, String>>,
-        reply: oneshot::Sender<Result<Sensor, StateError>>,
+        reply: oneshot::Sender<Result<Sensor, DomainError>>,
     },
     DeleteSensor {
         id: SensorId,
-        reply: oneshot::Sender<Result<(), StateError>>,
+        reply: oneshot::Sender<Result<(), DomainError>>,
+    },
+    ListSensors {
+        reply: oneshot::Sender<Result<Vec<Sensor>, DomainError>>,
     },
 
     // Existing async ingest commands

@@ -13,6 +13,10 @@ fn default_log_dir() -> String {
     ".".to_string()
 }
 
+fn default_keep_alive_secs() -> u64 {
+    30
+}
+
 #[derive(Debug, Clone, Deserialize)]
 pub struct AppConfig {
     pub server_host: IpAddr,
@@ -26,4 +30,6 @@ pub struct AppConfig {
     pub mqtt_host: String,
     pub mqtt_port: u16,
     pub mqtt_topic_prefix: String,
+    #[serde(default = "default_keep_alive_secs")]
+    pub mqtt_keep_alive_secs: u64,
 }

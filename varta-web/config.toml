@@ -1,9 +1,9 @@
 app_name          = "varta-web"
 server_host       = "127.0.0.1"
-server_port       = 8080
-log_level         = "info"
+server_port       = 8000
+log_level         = "debug"
 log_dir           = "."
 db_path           = "data.db"
 mqtt_host         = "localhost"
 mqtt_port         = 1883
-mqtt_topic_prefix = "varta"
+mqtt_topic_prefix = "zigbee2mqtt"

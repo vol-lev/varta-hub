@@ -1,6 +1,5 @@
 mod actor;
 mod messages;
-mod state;
 
 pub mod handle;
 

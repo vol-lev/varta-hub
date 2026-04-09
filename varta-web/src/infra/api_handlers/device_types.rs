@@ -1,11 +1,10 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use axum::Extension;
-use axum::Json;
 use axum::extract::Path;
 use axum::http::StatusCode;
 use axum::response::IntoResponse;
+use axum::{Extension, Json};
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 use utoipa_axum::router::OpenApiRouter;
@@ -211,11 +210,11 @@ pub async fn delete_device_type(
 }
 
 pub fn router() -> OpenApiRouter<()> {
-    OpenApiRouter::new().routes(routes!(
-        list_device_types,
-        get_device_type,
-        create_device_type,
-        update_device_type,
-        delete_device_type
-    ))
+    OpenApiRouter::new()
+        .routes(routes!(list_device_types, create_device_type))
+        .routes(routes!(
+            get_device_type,
+            update_device_type,
+            delete_device_type
+        ))
 }

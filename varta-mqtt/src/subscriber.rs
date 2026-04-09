@@ -6,9 +6,12 @@ use tracing::{error, info, warn};
 use crate::config::MqttConfig;
 
 pub fn connect(config: &MqttConfig) -> (AsyncClient, rumqttc::EventLoop) {
-    let mut opts = MqttOptions::new(&config.client_id, &config.host, config.port);
+    let mut opts = MqttOptions::new(
+        &config.client_id, 
+        &config.host, 
+        config.port);
     opts.set_keep_alive(Duration::from_secs(config.keep_alive_secs));
-    opts.set_max_packet_size(65536, 65536);
+    opts.set_max_packet_size(2*1024*1024, 65536);
     AsyncClient::new(opts, 10)
 }
 

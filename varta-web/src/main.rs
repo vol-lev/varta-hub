@@ -64,7 +64,7 @@ async fn main() -> anyhow::Result<()> {
         host: config.mqtt_host.clone(),
         port: config.mqtt_port,
         client_id: format!("{}-subscriber", config.app_name),
-        keep_alive_secs: 30,
+        keep_alive_secs: config.mqtt_keep_alive_secs,
     };
     let subscribe_topic = format!("{}/#", config.mqtt_topic_prefix);
     let prefix = config.mqtt_topic_prefix.clone();

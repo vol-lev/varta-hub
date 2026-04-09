@@ -54,7 +54,7 @@ impl UnitRepository for SqliteUnitRepo {
         let id_val = id.into_inner();
         sqlx::query_as!(
             UnitRow,
-            r#"SELECT id as "id!", unit, name, symbol, description FROM cfg_units WHERE id = $id"#,
+            r#"SELECT id as "id!", unit, name, symbol, description FROM cfg_units WHERE id = $1"#,
             id_val
         )
         .fetch_optional(&self.pool)

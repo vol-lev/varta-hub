@@ -1,6 +1,6 @@
-pub mod error;
 pub mod device_types;
 pub mod devices;
+pub mod error;
 pub mod health;
 pub mod metrics;
 pub mod openapi;

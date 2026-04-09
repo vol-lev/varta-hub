@@ -1,11 +1,10 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use axum::Extension;
-use axum::Json;
 use axum::extract::Path;
 use axum::http::StatusCode;
 use axum::response::IntoResponse;
+use axum::{Extension, Json};
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 use utoipa_axum::router::OpenApiRouter;
@@ -169,11 +168,7 @@ pub async fn delete_metric(
 }
 
 pub fn router() -> OpenApiRouter<()> {
-    OpenApiRouter::new().routes(routes!(
-        list_metrics,
-        get_metric,
-        create_metric,
-        update_metric,
-        delete_metric
-    ))
+    OpenApiRouter::new()
+        .routes(routes!(list_metrics, create_metric))
+        .routes(routes!(get_metric, update_metric, delete_metric))
 }

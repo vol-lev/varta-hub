@@ -1,8 +1,7 @@
 use std::sync::Arc;
 
-use axum::Extension;
-use axum::Json;
 use axum::extract::Path;
+use axum::{Extension, Json};
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 use utoipa_axum::router::OpenApiRouter;
@@ -61,5 +60,7 @@ pub async fn get_unit(
 }
 
 pub fn router() -> OpenApiRouter<()> {
-    OpenApiRouter::new().routes(routes!(list_units, get_unit))
+    OpenApiRouter::new()
+        .routes(routes!(list_units))
+        .routes(routes!(get_unit))
 }

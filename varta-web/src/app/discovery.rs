@@ -1,4 +1,7 @@
+use std::borrow::Cow;
+
 use async_trait::async_trait;
+use tokio_util::sync::CancellationToken;
 use tracing::info;
 use varta_domain::error::DomainResult;
 use varta_domain::ports::discovery::{DiscoveredDevice, DiscoveryService};
@@ -28,30 +31,70 @@ impl DiscoveryService for MqttDiscoveryService {
     }
 }
 
-// Start the discovery loop: subscribes to bridge/devices and announces each
-// interview-completed device via the state handle.
+// Start the discovery loop: subscribes to {prefix}/bridge/# and dispatches
+// bridge/devices snapshots and bridge/event join announcements.
 pub async fn start(
     client: &MqttClient,
     prefix: &str,
     state: StateHandle,
-) -> tokio::task::JoinHandle<()> {
-    varta_mqtt::zigbee::subscriber::subscribe_bridge_devices(client, prefix, move |devices| {
-        let total = devices.len();
-        let valid: Vec<_> = devices
-            .into_iter()
-            .filter(|d| d.interview_completed && !d.disabled)
-            .collect();
-        info!(
-            total,
-            announcing = valid.len(),
-            "received bridge/devices snapshot"
-        );
-        for d in valid {
-            // use definition.vendor/model (Z2M normalized) not raw manufacturer/model_id
-            let vendor = d.definition.as_ref().map(|def| def.vendor.clone());
-            let model = d.definition.as_ref().map(|def| def.model.clone());
-            state.announce_device(d.ieee_address, d.friendly_name, vendor, model);
+    cancel: CancellationToken,
+) {
+    let topic = Cow::Owned(varta_mqtt::zigbee::topics::bridge_wildcard_topic(prefix));
+    let (tx, mut rx) = tokio::sync::mpsc::channel::<varta_mqtt::MqttMessage>(64);
+    client.subscribe(topic, tx).await;
+
+    let prefix = prefix.to_string();
+    tokio::spawn(async move {
+        let devices_topic = varta_mqtt::zigbee::topics::bridge_devices_topic(&prefix);
+        let event_topic = varta_mqtt::zigbee::topics::bridge_event_topic(&prefix);
+        loop {
+            tokio::select! {
+                _ = cancel.cancelled() => {
+                    tracing::info!("discovery subscription shutting down");
+                    break;
+                }
+                maybe_msg = rx.recv() => {
+                    let Some(msg) = maybe_msg else { break };
+                    let topic = msg.topic.as_ref();
+                    if topic == devices_topic {
+                        match serde_json::from_str::<varta_mqtt::zigbee::ZigbeeDevices>(&msg.body) {
+                            Ok(devices) => handle_bridge_devices(devices, &state),
+                            Err(e) => tracing::warn!(%topic, "bridge/devices parse failed: {e}"),
+                        }
+                    } else if topic == event_topic {
+                        if let Some(ann) =
+                            varta_mqtt::bridge::parse_bridge_event(topic, &msg.body, &prefix)
+                        {
+                            state.announce_device(
+                                ann.device_address,
+                                ann.friendly_name,
+                                None,
+                                None,
+                            );
+                        }
+                    } else {
+                        tracing::trace!(%topic, "ignored bridge message");
+                    }
+                }
+            }
         }
-    })
-    .await
+    });
+}
+
+fn handle_bridge_devices(devices: varta_mqtt::zigbee::ZigbeeDevices, state: &StateHandle) {
+    let total = devices.len();
+    let valid: Vec<_> = devices
+        .into_iter()
+        .filter(|d| d.interview_completed && !d.disabled)
+        .collect();
+    tracing::info!(
+        total,
+        announcing = valid.len(),
+        "received bridge/devices snapshot"
+    );
+    for d in valid {
+        let vendor = d.definition.as_ref().map(|def| def.vendor.clone());
+        let model = d.definition.as_ref().map(|def| def.model.clone());
+        state.announce_device(d.ieee_address, d.friendly_name, vendor, model);
+    }
 }

@@ -74,19 +74,17 @@ fn spawn_event_loop(
                         }
                     };
 
-                    // Collect matching senders, prune closed channels
-                    let senders: Vec<(Cow<'static, str>, mpsc::Sender<MqttMessage>)> = {
+                    // Fan out to every live subscriber; the broker already filtered by our subscriptions.
+                    let senders: Vec<mpsc::Sender<MqttMessage>> = {
                         let mut subs = subscribers.lock().unwrap();
                         subs.retain(|s| !s.tx.is_closed());
-                        subs.iter()
-                            .filter(|s| s.topic.as_ref() == p.topic.as_str())
-                            .map(|s| (s.topic.clone(), s.tx.clone()))
-                            .collect()
+                        subs.iter().map(|s| s.tx.clone()).collect()
                     };
 
-                    for (topic, tx) in senders {
+                    let topic: Cow<'static, str> = Cow::Owned(p.topic.to_string());
+                    for tx in senders {
                         let msg = MqttMessage {
-                            topic,
+                            topic: topic.clone(),
                             body: payload.clone(),
                         };
                         if tx.send(msg).await.is_err() {

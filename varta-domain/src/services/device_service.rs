@@ -135,19 +135,42 @@ pub(super) async fn update(
         })
         .await?;
 
-    if let Some(old) = old_name {
-        let sensors = ctx
-            .state
-            .devices
-            .remove(&old)
-            .map(|agg| agg.sensors().clone())
-            .unwrap_or_default();
+    // Keep in-memory active-device indexes in sync with DB, including
+    // inactive -> active and active -> inactive transitions.
+    if updated.is_active() {
+        let sensors = if let Some(old) = old_name {
+            let sensors = ctx
+                .state
+                .devices
+                .remove(&old)
+                .map(|agg| agg.sensors().clone())
+                .unwrap_or_default();
+            ctx.state.sensor_lookup.remove(&old);
+            sensors
+        } else {
+            ctx.sensor_repo.get_by_device(id).await?
+        };
+
+        let mut key_map = HashMap::new();
+        for sensor in &sensors {
+            key_map.insert(sensor.key().clone(), sensor.id());
+        }
+
         ctx.state
             .devices
             .insert(name.clone(), DeviceAggregate::new(updated.clone(), sensors));
+        ctx.state.sensor_lookup.insert(name.clone(), key_map);
+        ctx.state.quarantine.retain(|_, device_id| *device_id != id);
+    } else {
+        if let Some(old) = old_name {
+            ctx.state.devices.remove(&old);
+            ctx.state.sensor_lookup.remove(&old);
+        }
+        ctx.state.devices.remove(&name);
+        ctx.state.sensor_lookup.remove(&name);
 
-        if let Some(sensor_map) = ctx.state.sensor_lookup.remove(&old) {
-            ctx.state.sensor_lookup.insert(name, sensor_map);
+        if let Some(addr) = updated.device_address() {
+            ctx.state.quarantine.insert(addr.to_string(), updated.id());
         }
     }
 

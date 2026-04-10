@@ -1,10 +1,10 @@
-use std::borrow::Cow;
 use std::net::SocketAddr;
 use std::sync::Arc;
 
 use anyhow::Context;
 use clap::Parser;
 use tokio::signal;
+use tokio_util::sync::CancellationToken;
 use varta_db::repos::device_repo::SqliteDeviceRepo;
 use varta_db::repos::device_type_repo::SqliteDeviceTypeRepo;
 use varta_db::repos::measurement_repo::SqliteMeasurementRepo;
@@ -16,8 +16,8 @@ use varta_domain::ports::measurement_repository::MeasurementRepository;
 use varta_domain::ports::metadata_repository::MetadataRepository;
 use varta_domain::ports::metric_repository::MetricRepository;
 use varta_domain::ports::unit_repository::UnitRepository;
-use varta_web::app::discovery;
 use varta_web::app::state_keeper::StateHandle;
+use varta_web::app::{discovery, telemetry};
 use varta_web::cli::Cli;
 use varta_web::infra::api_handlers;
 use varta_web::setup::config::build_config;
@@ -66,6 +66,18 @@ async fn main() -> anyhow::Result<()> {
     let measurement_repo: Arc<dyn MeasurementRepository> =
         Arc::new(SqliteMeasurementRepo::new(pool.clone()));
 
+    // Root cancellation token for background tasks (MQTT subscriptions).
+    let shutdown = CancellationToken::new();
+
+    // Seed the active-device set from the DB before any telemetry arrives.
+    {
+        let repo = SqliteDeviceRepo::new(pool.clone());
+        state_handle
+            .seed_active_devices(&repo)
+            .await
+            .context("failed to seed active-device set")?;
+    }
+
     // Spawn MQTT subscriber
     let mqtt_config = varta_mqtt::config::MqttConfig {
         host: config.mqtt_host.clone(),
@@ -73,43 +85,40 @@ async fn main() -> anyhow::Result<()> {
         client_id: format!("{}-subscriber", config.app_name),
         keep_alive_secs: config.mqtt_keep_alive_secs,
     };
-    let subscribe_topic = Cow::Owned(format!("{}/#", config.mqtt_topic_prefix));
     let client = varta_mqtt::connect(&mqtt_config);
-    let (tx, mut rx) = tokio::sync::mpsc::channel::<varta_mqtt::MqttMessage>(256);
-    client.subscribe(subscribe_topic, tx).await;
-    tokio::spawn({
-        let prefix = config.mqtt_topic_prefix.clone();
-        let state_handle = state_handle.clone();
-        async move {
-            while let Some(msg) = rx.recv().await {
-                let topic = msg.topic.as_ref();
-                let payload = msg.body.as_str();
-                if let Some((device_name, readings)) =
-                    varta_mqtt::bridge::parse_mqtt_message(topic, payload, &prefix)
-                {
-                    for (key, value) in readings {
-                        state_handle.update_sensor_value(device_name.clone(), key, value);
-                    }
-                }
-                if let Some(ann) = varta_mqtt::bridge::parse_bridge_event(topic, payload, &prefix) {
-                    // Bridge events don't carry vendor/model, so identity is unknown here.
-                    state_handle.announce_device(ann.device_address, ann.friendly_name, None, None);
-                }
-            }
-        }
-    });
 
-    // Spawn discovery: subscribes to bridge/devices and auto-creates inactive devices
-    discovery::start(&client, &config.mqtt_topic_prefix, state_handle.clone()).await;
+    // Bridge: {prefix}/bridge/# -> device snapshots + join/leave events
+    discovery::start(
+        &client,
+        &config.mqtt_topic_prefix,
+        state_handle.clone(),
+        shutdown.child_token(),
+    )
+    .await;
+
+    // Telemetry: {prefix}/+ -> direct device publishes like zigbee2mqtt/water-leak-bath
+    telemetry::start(
+        &client,
+        &config.mqtt_topic_prefix,
+        state_handle.clone(),
+        shutdown.child_token(),
+    )
+    .await;
 
     let addr = SocketAddr::new(config.server_host, config.server_port);
     let listener = tokio::net::TcpListener::bind(addr).await?;
     tracing::info!("listening on http://{addr}");
     tracing::info!("swagger UI at http://{addr}/swagger-ui/");
 
+    let shutdown_token = shutdown.clone();
+    let shutdown_fut = async move {
+        shutdown_signal().await;
+        shutdown_token.cancel();
+    };
+
     api_handlers::serve(
         listener,
-        shutdown_signal(),
+        shutdown_fut,
         state_handle,
         metric_repo,
         unit_repo,

@@ -7,3 +7,4 @@ deploy/zigbee2mqtt/data/
 dev.db
 .env
 .sqlx/
+temp-db.db

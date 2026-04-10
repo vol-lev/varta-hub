@@ -1,6 +1,8 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
+use std::sync::{Arc, RwLock};
 
 use tokio::sync::{mpsc, oneshot};
+use varta_domain::error::DomainError;
 use varta_domain::models::device::{Device, DeviceAggregate, DeviceId};
 use varta_domain::models::device_type::{
     CreateDeviceType, DeviceType, DeviceTypeId, SensorKey, UpdateDeviceType,
@@ -22,6 +24,8 @@ use super::messages::{Command, StateError};
 #[derive(Clone)]
 pub struct StateHandle {
     tx: mpsc::Sender<Command>,
+    // friendly names of currently active devices; kept in sync by mutation methods
+    active_devices: Arc<RwLock<HashSet<String>>>,
 }
 
 impl StateHandle {
@@ -42,7 +46,35 @@ impl StateHandle {
             measurement_repo,
         );
         let keeper = StateKeeper { rx, service };
-        (StateHandle { tx }, keeper)
+        (
+            StateHandle {
+                tx,
+                active_devices: Arc::new(RwLock::new(HashSet::new())),
+            },
+            keeper,
+        )
+    }
+
+    /// Seeds the active-device set from the DB. Call this once at startup
+    /// before any telemetry subscriptions are open.
+    pub async fn seed_active_devices(
+        &self,
+        repo: &dyn DeviceRepository,
+    ) -> Result<(), DomainError> {
+        let devices = repo.get_all().await?;
+        let mut set = self.active_devices.write().unwrap();
+        set.clear();
+        for d in devices {
+            if d.is_active() {
+                set.insert(d.name().to_string());
+            }
+        }
+        Ok(())
+    }
+
+    /// Sync check used on the telemetry hot path.
+    pub fn is_active_device(&self, friendly_name: &str) -> bool {
+        self.active_devices.read().unwrap().contains(friendly_name)
     }
 
     pub async fn register_device_type(
@@ -161,6 +193,8 @@ impl StateHandle {
         is_active: bool,
         metadata_tags: HashMap<String, String>,
     ) -> Result<Device, StateError> {
+        // Fetch old name so we can clean it up if it changed or became inactive.
+        let old = self.get_device(id).await?;
         let (tx, rx) = oneshot::channel();
         self.tx
             .send(Command::UpdateDevice {
@@ -174,12 +208,22 @@ impl StateHandle {
             })
             .await
             .map_err(|_| StateError::ChannelClosed)?;
-        rx.await
+        let device = rx
+            .await
             .map_err(|_| StateError::ChannelClosed)?
-            .map_err(StateError::Domain)
+            .map_err(StateError::Domain)?;
+        {
+            let mut set = self.active_devices.write().unwrap();
+            set.remove(old.name());
+            if device.is_active() {
+                set.insert(device.name().to_string());
+            }
+        }
+        Ok(device)
     }
 
     pub async fn delete_device(&self, id: DeviceId) -> Result<(), StateError> {
+        let old = self.get_device(id).await?;
         let (tx, rx) = oneshot::channel();
         self.tx
             .send(Command::DeleteDevice { id, reply: tx })
@@ -187,7 +231,9 @@ impl StateHandle {
             .map_err(|_| StateError::ChannelClosed)?;
         rx.await
             .map_err(|_| StateError::ChannelClosed)?
-            .map_err(StateError::Domain)
+            .map_err(StateError::Domain)?;
+        self.active_devices.write().unwrap().remove(old.name());
+        Ok(())
     }
 
     pub async fn get_sensors_for_device(
@@ -227,9 +273,17 @@ impl StateHandle {
             })
             .await
             .map_err(|_| StateError::ChannelClosed)?;
-        rx.await
+        let device = rx
+            .await
             .map_err(|_| StateError::ChannelClosed)?
-            .map_err(StateError::Domain)
+            .map_err(StateError::Domain)?;
+        if device.is_active() {
+            self.active_devices
+                .write()
+                .unwrap()
+                .insert(device.name().to_string());
+        }
+        Ok(device)
     }
 
     pub async fn list_sensors(&self) -> Result<Vec<Sensor>, StateError> {

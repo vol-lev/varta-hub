@@ -1,6 +1,8 @@
 use varta_domain::models::device_type::SensorKey;
 use varta_domain::models::value::SensorValue;
 
+use crate::zigbee::topics;
+
 /// Parse an MQTT message into a (device_name, Vec<(SensorKey, SensorValue)>) pair.
 ///
 /// Returns `None` if the topic doesn't match the expected prefix format or the payload
@@ -47,7 +49,7 @@ pub fn parse_bridge_event(
     payload: &str,
     topic_prefix: &str,
 ) -> Option<DeviceAnnouncement> {
-    let expected_topic = format!("{topic_prefix}/bridge/event");
+    let expected_topic = topics::bridge_event_topic(topic_prefix);
     if topic != expected_topic {
         return None;
     }

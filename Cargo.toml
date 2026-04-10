@@ -26,6 +26,7 @@ sqlx = { version = "0.8", features = [
 ] }
 thiserror = "2.0"
 tokio = { version = "1", features = ["full"] }
+tokio-util = { version = "0.7", features = ["rt"] }
 tracing = "0.1"
 varta-db = { path = "varta-db" }
 varta-domain = { path = "varta-domain" }

@@ -1,5 +1,6 @@
 pub mod device_repository;
 pub mod device_type_repository;
+pub mod discovery;
 pub mod measurement_repository;
 pub mod metadata_repository;
 pub mod metric_repository;

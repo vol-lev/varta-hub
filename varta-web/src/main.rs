@@ -14,6 +14,7 @@ use varta_db::repos::unit_repo::SqliteUnitRepo;
 use varta_domain::ports::metadata_repository::MetadataRepository;
 use varta_domain::ports::metric_repository::MetricRepository;
 use varta_domain::ports::unit_repository::UnitRepository;
+use varta_web::app::discovery;
 use varta_web::app::state_keeper::StateHandle;
 use varta_web::cli::Cli;
 use varta_web::infra::api_handlers;
@@ -91,6 +92,9 @@ async fn main() -> anyhow::Result<()> {
             }
         }
     });
+
+    // Spawn discovery: subscribes to bridge/devices and auto-creates inactive devices
+    discovery::start(&client, &config.mqtt_topic_prefix, state_handle.clone()).await;
 
     let addr = SocketAddr::new(config.server_host, config.server_port);
     let listener = tokio::net::TcpListener::bind(addr).await?;

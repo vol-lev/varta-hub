@@ -50,9 +50,9 @@ impl SystemInstant {
         Self { tick_ts, readings }
     }
 
-    pub fn empty() -> Self {
+    pub fn now() -> Self {
         Self {
-            tick_ts: DateTime::UNIX_EPOCH,
+            tick_ts: Utc::now(),
             readings: HashMap::new(),
         }
     }

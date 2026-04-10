@@ -29,7 +29,7 @@ impl SnapshotStore for SqliteSnapshotStore {
         .map_err(|e| map_db_err("SystemInstant", e))?;
 
         match row {
-            None => Ok(SystemInstant::empty()),
+            None => Ok(SystemInstant::now()),
             Some(row) => {
                 // Deserialize from JSON; tick_ts in JSON matches DB column (they're written together).
                 let mut instant: SystemInstant = serde_json::from_str(&row.data)

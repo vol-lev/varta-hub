@@ -183,7 +183,9 @@ pub async fn get_sensors_for_device(
     Path(device_id): Path<i64>,
     Extension(state): Extension<StateHandle>,
 ) -> Result<Json<Vec<SensorResponse>>, AppError> {
-    let sensors = state.get_sensors_for_device(DeviceId::new(device_id)).await?;
+    let sensors = state
+        .get_sensors_for_device(DeviceId::new(device_id))
+        .await?;
     Ok(Json(sensors.iter().map(sensor_to_response).collect()))
 }
 

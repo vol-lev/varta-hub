@@ -20,10 +20,10 @@ pub struct HubState {
 impl HubState {
     pub fn new() -> Self {
         Self {
+            instant: SystemInstant::now(),
             device_types: HashMap::new(),
             devices: HashMap::new(),
-            sensor_lookup: HashMap::new(),
-            instant: SystemInstant::empty(),
+            sensor_lookup: HashMap::new(),            
             quarantine: HashMap::new(),
         }
     }
@@ -46,5 +46,11 @@ impl HubState {
 
     pub fn quarantine(&self) -> &HashMap<String, DeviceId> {
         &self.quarantine
+    }
+}
+
+impl Default for HubState {
+    fn default() -> Self {
+        Self::new()
     }
 }

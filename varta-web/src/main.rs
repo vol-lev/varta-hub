@@ -1,3 +1,4 @@
+use std::borrow::Cow;
 use std::net::SocketAddr;
 use std::sync::Arc;
 
@@ -66,11 +67,16 @@ async fn main() -> anyhow::Result<()> {
         client_id: format!("{}-subscriber", config.app_name),
         keep_alive_secs: config.mqtt_keep_alive_secs,
     };
-    let subscribe_topic = format!("{}/#", config.mqtt_topic_prefix);
+    let subscribe_topic = Cow::Owned(format!("{}/#", config.mqtt_topic_prefix));
     let prefix = config.mqtt_topic_prefix.clone();
     let handle_clone = state_handle.clone();
+    let client = varta_mqtt::connect(&mqtt_config);
+    let (tx, mut rx) = tokio::sync::mpsc::channel::<varta_mqtt::MqttMessage>(256);
+    client.subscribe(subscribe_topic, tx).await;
     tokio::spawn(async move {
-        varta_mqtt::subscriber::run(&mqtt_config, &subscribe_topic, move |topic, payload| {
+        while let Some(msg) = rx.recv().await {
+            let topic = msg.topic.as_ref();
+            let payload = msg.body.as_str();
             if let Some((device_name, readings)) =
                 varta_mqtt::bridge::parse_mqtt_message(topic, payload, &prefix)
             {
@@ -81,8 +87,7 @@ async fn main() -> anyhow::Result<()> {
             if let Some(ann) = varta_mqtt::bridge::parse_bridge_event(topic, payload, &prefix) {
                 handle_clone.announce_device(ann.device_address, ann.friendly_name);
             }
-        })
-        .await;
+        }
     });
 
     let addr = SocketAddr::new(config.server_host, config.server_port);

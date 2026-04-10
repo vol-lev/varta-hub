@@ -32,8 +32,7 @@ impl MeasurementRepository for SqliteMeasurementRepo {
             "INSERT INTO telem_measurements
                 (tick_ts, reading_ts, sensor_id, meta_value_id, measurement_type_id,
                  val_int, val_bool, val_str, val_vec)
-             VALUES ($tick_ts, $reading_ts, $sensor_id, $meta_id, $measurement_type_id,
-                     $val_int, $val_bool, $val_str, $val_vec)",
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)",
             tick_ts,
             reading_ts,
             sensor_id,
@@ -68,8 +67,7 @@ impl MeasurementRepository for SqliteMeasurementRepo {
                 "INSERT INTO telem_measurements
                     (tick_ts, reading_ts, sensor_id, meta_value_id, measurement_type_id,
                      val_int, val_bool, val_str, val_vec)
-                 VALUES ($tick_ts, $reading_ts, $sensor_id, $meta_id, $measurement_type_id,
-                         $val_int, $val_bool, $val_str, $val_vec)",
+                 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)",
                 tick_ts,
                 reading_ts,
                 sensor_id,
@@ -108,7 +106,7 @@ impl MeasurementRepository for SqliteMeasurementRepo {
                     tm.val_int, tm.val_bool, tm.val_str, tm.val_vec
              FROM telem_measurements tm
              JOIN cfg_meta_values mv ON mv.id = tm.meta_value_id
-             WHERE tm.sensor_id = $sensor_id AND tm.tick_ts BETWEEN $from_ts AND $to_ts
+             WHERE tm.sensor_id = $1 AND tm.tick_ts BETWEEN $2 AND $3
              ORDER BY tm.tick_ts"#,
             sensor_id_val,
             from_ts_val,

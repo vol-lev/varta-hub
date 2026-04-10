@@ -43,7 +43,7 @@ impl DeviceTypeRepository for SqliteDeviceTypeRepo {
                     mv.id AS meta_id, mv.data AS meta_data
              FROM cfg_device_types dt
              LEFT JOIN cfg_meta_values mv ON mv.id = dt.base_metavalue_id
-             WHERE dt.id = $id"#,
+             WHERE dt.id = $1"#,
             id_val
         )
         .fetch_optional(&self.pool)
@@ -70,7 +70,7 @@ impl DeviceTypeRepository for SqliteDeviceTypeRepo {
         let meta_id = input.base_metadata.as_ref().map(|m| m.id().into_inner());
         let model_id = input.model_id.as_deref();
         let result = sqlx::query!(
-            "INSERT INTO cfg_device_types (vendor, name, definition, base_metavalue_id, model_id) VALUES ($vendor, $name, $definition, $meta_id, $model_id)",
+            "INSERT INTO cfg_device_types (vendor, name, definition, base_metavalue_id, model_id) VALUES ($1, $2, $3, $4, $5)",
             vendor,
             name,
             definition,
@@ -99,7 +99,7 @@ impl DeviceTypeRepository for SqliteDeviceTypeRepo {
         let meta_id = input.base_metadata.as_ref().map(|m| m.id().into_inner());
         let model_id = input.model_id.as_deref();
         sqlx::query!(
-            "UPDATE cfg_device_types SET vendor = $vendor, name = $name, definition = $definition, base_metavalue_id = $meta_id, model_id = $model_id WHERE id = $id",
+            "UPDATE cfg_device_types SET vendor = $1, name = $2, definition = $3, base_metavalue_id = $4, model_id = $5 WHERE id = $6",
             vendor,
             name,
             definition,
@@ -115,7 +115,7 @@ impl DeviceTypeRepository for SqliteDeviceTypeRepo {
 
     async fn delete(&self, id: DeviceTypeId) -> DomainResult<u64> {
         let id_val = id.into_inner();
-        let result = sqlx::query!("DELETE FROM cfg_device_types WHERE id = $id", id_val)
+        let result = sqlx::query!("DELETE FROM cfg_device_types WHERE id = $1", id_val)
             .execute(&self.pool)
             .await
             .map_err(|e| map_db_err("DeviceType", e))?;

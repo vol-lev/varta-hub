@@ -50,7 +50,7 @@ impl SensorRepository for SqliteSensorRepo {
              FROM cfg_sensors s
              LEFT JOIN cfg_meta_values smv ON smv.id = s.sensor_metavalue_id
              JOIN cfg_meta_values emv ON emv.id = s.effective_metavalue_id
-             WHERE s.id = $id"#,
+             WHERE s.id = $1"#,
             id_val
         )
         .fetch_optional(&self.pool)
@@ -75,7 +75,7 @@ impl SensorRepository for SqliteSensorRepo {
              FROM cfg_sensors s
              LEFT JOIN cfg_meta_values smv ON smv.id = s.sensor_metavalue_id
              JOIN cfg_meta_values emv ON emv.id = s.effective_metavalue_id
-             WHERE s.device_id = $device_id"#,
+             WHERE s.device_id = $1"#,
             device_id_val
         )
         .fetch_all(&self.pool)
@@ -92,7 +92,7 @@ impl SensorRepository for SqliteSensorRepo {
         let sensor_meta_id = input.metadata.as_ref().map(|m| m.id().into_inner());
         let eff_meta_id = input.effective_metadata.id().into_inner();
         let result = sqlx::query!(
-            "INSERT INTO cfg_sensors (device_id, key, sensor_name, metric_id, sensor_metavalue_id, effective_metavalue_id) VALUES ($device_id, $key, $sensor_name, $metric_id, $sensor_meta_id, $eff_meta_id)",
+            "INSERT INTO cfg_sensors (device_id, key, sensor_name, metric_id, sensor_metavalue_id, effective_metavalue_id) VALUES ($1, $2, $3, $4, $5, $6)",
             device_id,
             key,
             sensor_name,
@@ -116,7 +116,7 @@ impl SensorRepository for SqliteSensorRepo {
         let sensor_meta_id = input.metadata.as_ref().map(|m| m.id().into_inner());
         let eff_meta_id = input.effective_metadata.id().into_inner();
         sqlx::query!(
-            "UPDATE cfg_sensors SET device_id = $device_id, key = $key, sensor_name = $sensor_name, metric_id = $metric_id, sensor_metavalue_id = $sensor_meta_id, effective_metavalue_id = $eff_meta_id WHERE id = $id",
+            "UPDATE cfg_sensors SET device_id = $1, key = $2, sensor_name = $3, metric_id = $4, sensor_metavalue_id = $5, effective_metavalue_id = $6 WHERE id = $7",
             device_id,
             key,
             sensor_name,
@@ -133,7 +133,7 @@ impl SensorRepository for SqliteSensorRepo {
 
     async fn delete(&self, id: SensorId) -> DomainResult<u64> {
         let id_val = id.into_inner();
-        let result = sqlx::query!("DELETE FROM cfg_sensors WHERE id = $id", id_val)
+        let result = sqlx::query!("DELETE FROM cfg_sensors WHERE id = $1", id_val)
             .execute(&self.pool)
             .await
             .map_err(|e| map_db_err("Sensor", e))?;

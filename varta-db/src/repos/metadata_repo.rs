@@ -34,7 +34,7 @@ impl MetadataRepository for SqliteMetadataRepo {
         let id_val = id.into_inner();
         let row = sqlx::query_as!(
             MetadataRow,
-            r#"SELECT id AS "id!", data AS "data!" FROM cfg_meta_values WHERE id = $id"#,
+            r#"SELECT id AS "id!", data AS "data!" FROM cfg_meta_values WHERE id = $1"#,
             id_val
         )
         .fetch_optional(&self.pool)
@@ -54,7 +54,7 @@ impl MetadataRepository for SqliteMetadataRepo {
         let hash = json.as_bytes().to_vec();
 
         sqlx::query!(
-            "INSERT OR IGNORE INTO cfg_meta_values (hash, data) VALUES ($hash, $json)",
+            "INSERT OR IGNORE INTO cfg_meta_values (hash, data) VALUES ($1, $2)",
             hash,
             json
         )
@@ -64,7 +64,7 @@ impl MetadataRepository for SqliteMetadataRepo {
 
         let row = sqlx::query_as!(
             MetadataRow,
-            r#"SELECT id AS "id!", data AS "data!" FROM cfg_meta_values WHERE hash = $hash"#,
+            r#"SELECT id AS "id!", data AS "data!" FROM cfg_meta_values WHERE hash = $1"#,
             hash
         )
         .fetch_one(&self.pool)

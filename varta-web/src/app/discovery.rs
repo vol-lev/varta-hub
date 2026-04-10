@@ -47,7 +47,10 @@ pub async fn start(
             "received bridge/devices snapshot"
         );
         for d in valid {
-            state.announce_device(d.ieee_address, d.friendly_name, d.manufacturer, d.model_id);
+            // use definition.vendor/model (Z2M normalized) not raw manufacturer/model_id
+            let vendor = d.definition.as_ref().map(|def| def.vendor.clone());
+            let model = d.definition.as_ref().map(|def| def.model.clone());
+            state.announce_device(d.ieee_address, d.friendly_name, vendor, model);
         }
     })
     .await

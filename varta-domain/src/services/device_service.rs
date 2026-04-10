@@ -3,8 +3,9 @@ use std::collections::HashMap;
 use super::context::ServiceContext;
 use crate::error::{DomainError, DomainResult};
 use crate::models::device::{CreateDevice, Device, DeviceAggregate, DeviceId, UpdateDevice};
-use crate::models::device_type::{DeviceTypeId, SensorKey};
-use crate::models::sensor::CreateSensor;
+use crate::models::device_type::{DeviceType, DeviceTypeId, SensorKey};
+use crate::models::metadata::Metadata;
+use crate::models::sensor::{CreateSensor, Sensor, SensorId};
 
 pub(super) async fn list(ctx: &ServiceContext) -> DomainResult<Vec<Device>> {
     ctx.device_repo.get_all().await
@@ -12,6 +13,49 @@ pub(super) async fn list(ctx: &ServiceContext) -> DomainResult<Vec<Device>> {
 
 pub(super) async fn get(ctx: &ServiceContext, id: DeviceId) -> DomainResult<Device> {
     ctx.device_repo.get_by_id(id).await
+}
+
+// Builds and persists sensors for a device from its type definition.
+// Returns the created sensors and their (key -> id) map.
+// Caller decides whether to insert into sensor_lookup (active devices only).
+pub(super) async fn provision_sensors(
+    ctx: &mut ServiceContext,
+    device_id: DeviceId,
+    device_type: &DeviceType,
+    device_metadata: &Metadata,
+) -> DomainResult<(Vec<Sensor>, HashMap<SensorKey, SensorId>)> {
+    let mut sensors = Vec::new();
+    let mut key_map = HashMap::new();
+
+    for sensor_def in device_type.definition() {
+        // merge: base type tags -> device tags -> sensor-specific tags
+        let mut sensor_tags = device_type
+            .base_metadata()
+            .map(|m| m.tags().clone())
+            .unwrap_or_default();
+        sensor_tags.extend(device_metadata.tags().clone());
+        sensor_tags.extend(sensor_def.tags().clone());
+
+        let effective_metadata = ctx.metadata_repo.upsert(&sensor_tags).await?;
+        let metric_id = sensor_def.metric().id();
+
+        let sensor = ctx
+            .sensor_repo
+            .create(&CreateSensor {
+                device_id,
+                key: sensor_def.key().clone(),
+                sensor_name: Some(sensor_def.key().clone().into_inner()),
+                metric_id,
+                metadata: None,
+                effective_metadata,
+            })
+            .await?;
+
+        key_map.insert(sensor.key().clone(), sensor.id());
+        sensors.push(sensor);
+    }
+
+    Ok((sensors, key_map))
 }
 
 pub(super) async fn register(
@@ -50,36 +94,8 @@ pub(super) async fn register(
         })
         .await?;
 
-    let mut sensors = Vec::new();
-    let mut key_map = HashMap::new();
-
-    for sensor_def in device_type.definition() {
-        // merge: base type tags -> device tags -> sensor-specific tags
-        let mut sensor_tags = device_type
-            .base_metadata()
-            .map(|m| m.tags().clone())
-            .unwrap_or_default();
-        sensor_tags.extend(device_metadata.tags().clone());
-        sensor_tags.extend(sensor_def.tags().clone());
-
-        let effective_metadata = ctx.metadata_repo.upsert(&sensor_tags).await?;
-        let metric_id = sensor_def.metric().id();
-
-        let sensor = ctx
-            .sensor_repo
-            .create(&CreateSensor {
-                device_id: device.id(),
-                key: sensor_def.key().clone(),
-                sensor_name: Some(sensor_def.key().clone().into_inner()),
-                metric_id,
-                metadata: None,
-                effective_metadata,
-            })
-            .await?;
-
-        key_map.insert(sensor.key().clone(), sensor.id());
-        sensors.push(sensor);
-    }
+    let (sensors, key_map) =
+        provision_sensors(ctx, device.id(), &device_type, &device_metadata).await?;
 
     let aggregate = DeviceAggregate::new(device, sensors);
     ctx.state

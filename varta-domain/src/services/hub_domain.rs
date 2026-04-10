@@ -50,13 +50,9 @@ impl HubDomain {
         &self.ctx.state
     }
 
-    // --- Startup ---
-
-    pub async fn load_from_db(&mut self) {
+    pub async fn load(&mut self) {
         bootstrap_service::load(&mut self.ctx).await;
     }
-
-    // --- Device types ---
 
     pub fn list_device_types(&self) -> Vec<DeviceType> {
         device_type_service::list(&self.ctx)
@@ -83,8 +79,6 @@ impl HubDomain {
     pub async fn delete_device_type(&mut self, id: DeviceTypeId) -> DomainResult<()> {
         device_type_service::delete(&mut self.ctx, id).await
     }
-
-    // --- Devices ---
 
     pub async fn list_devices(&self) -> DomainResult<Vec<Device>> {
         device_service::list(&self.ctx).await
@@ -147,8 +141,6 @@ impl HubDomain {
         .await
     }
 
-    // --- Sensors ---
-
     pub async fn get_sensors_for_device(&self, device_id: DeviceId) -> DomainResult<Vec<Sensor>> {
         sensor_service::get_for_device(&self.ctx, device_id).await
     }
@@ -202,8 +194,6 @@ impl HubDomain {
     pub async fn list_sensors(&self) -> DomainResult<Vec<Sensor>> {
         sensor_service::list(&self.ctx).await
     }
-
-    // --- MQTT hot path ---
 
     pub async fn announce_device(
         &mut self,

@@ -755,7 +755,7 @@ mod tests {
             }),
         );
         // load_from_db populates state.device_types so the backfill lookup works
-        hub.load_from_db().await;
+        hub.load().await;
         hub.announce_device("0xEE".into(), "sensor".into(), None, None)
             .await;
 

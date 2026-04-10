@@ -11,7 +11,7 @@ pub struct StateKeeper {
 
 impl StateKeeper {
     pub async fn run(mut self) {
-        self.service.load_from_db().await;
+        self.service.load().await;
         let state = self.service.state();
         info!(
             "StateKeeper ready: {} device types, {} devices, {} quarantined",

@@ -10,4 +10,9 @@ pub trait DeviceTypeRepository: Send + Sync {
     async fn create(&self, input: &CreateDeviceType) -> DomainResult<DeviceType>;
     async fn update(&self, input: &UpdateDeviceType) -> DomainResult<DeviceType>;
     async fn delete(&self, id: DeviceTypeId) -> DomainResult<u64>;
+    async fn find_by_vendor_and_model(
+        &self,
+        vendor: &str,
+        model_id: &str,
+    ) -> DomainResult<Option<DeviceType>>;
 }

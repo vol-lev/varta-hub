@@ -22,7 +22,7 @@ impl DiscoveryService for MqttDiscoveryService {
         info!(count = devices.len(), "processing discovery snapshot");
         for d in devices {
             self.state
-                .announce_device(d.device_address, d.friendly_name);
+                .announce_device(d.device_address, d.friendly_name, d.vendor, d.model_id);
         }
         Ok(())
     }
@@ -47,7 +47,7 @@ pub async fn start(
             "received bridge/devices snapshot"
         );
         for d in valid {
-            state.announce_device(d.ieee_address, d.friendly_name);
+            state.announce_device(d.ieee_address, d.friendly_name, d.manufacturer, d.model_id);
         }
     })
     .await

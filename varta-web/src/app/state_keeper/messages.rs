@@ -115,6 +115,8 @@ pub enum Command {
     AnnounceDevice {
         device_address: String,
         friendly_name: String,
+        vendor: Option<String>,
+        model_id: Option<String>,
     },
     UpdateSensorValue {
         device_name: String,

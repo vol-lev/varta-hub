@@ -154,9 +154,11 @@ impl StateKeeper {
             Command::AnnounceDevice {
                 device_address,
                 friendly_name,
+                vendor,
+                model_id,
             } => {
                 self.service
-                    .announce_device(device_address, friendly_name)
+                    .announce_device(device_address, friendly_name, vendor, model_id)
                     .await;
             }
             Command::UpdateSensorValue {

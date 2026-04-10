@@ -87,7 +87,8 @@ async fn main() -> anyhow::Result<()> {
                     }
                 }
                 if let Some(ann) = varta_mqtt::bridge::parse_bridge_event(topic, payload, &prefix) {
-                    state_handle.announce_device(ann.device_address, ann.friendly_name);
+                    // Bridge events don't carry vendor/model, so identity is unknown here.
+                    state_handle.announce_device(ann.device_address, ann.friendly_name, None, None);
                 }
             }
         }

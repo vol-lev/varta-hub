@@ -308,10 +308,18 @@ impl StateHandle {
     }
 
     /// Fire-and-forget - drops silently if buffer is full.
-    pub fn announce_device(&self, device_address: String, friendly_name: String) {
+    pub fn announce_device(
+        &self,
+        device_address: String,
+        friendly_name: String,
+        vendor: Option<String>,
+        model_id: Option<String>,
+    ) {
         let _ = self.tx.try_send(Command::AnnounceDevice {
             device_address,
             friendly_name,
+            vendor,
+            model_id,
         });
     }
 

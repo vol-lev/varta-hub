@@ -197,8 +197,21 @@ impl HubDomain {
 
     // --- MQTT hot path ---
 
-    pub async fn announce_device(&mut self, device_address: String, friendly_name: String) {
-        ingest_service::announce_device(&mut self.ctx, device_address, friendly_name).await;
+    pub async fn announce_device(
+        &mut self,
+        device_address: String,
+        friendly_name: String,
+        vendor: Option<String>,
+        model_id: Option<String>,
+    ) {
+        ingest_service::announce_device(
+            &mut self.ctx,
+            device_address,
+            friendly_name,
+            vendor,
+            model_id,
+        )
+        .await;
     }
 
     pub fn update_sensor_value(

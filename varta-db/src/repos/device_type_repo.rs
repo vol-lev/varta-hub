@@ -121,4 +121,26 @@ impl DeviceTypeRepository for SqliteDeviceTypeRepo {
             .map_err(|e| map_db_err("DeviceType", e))?;
         Ok(result.rows_affected())
     }
+
+    async fn find_by_vendor_and_model(
+        &self,
+        vendor: &str,
+        model_id: &str,
+    ) -> DomainResult<Option<DeviceType>> {
+        sqlx::query_as!(
+            DeviceTypeRow,
+            r#"SELECT dt.id AS "id!", dt.vendor AS "vendor!", dt.name AS "name!", dt.definition, dt.model_id,
+                    mv.id AS meta_id, mv.data AS meta_data
+             FROM cfg_device_types dt
+             LEFT JOIN cfg_meta_values mv ON mv.id = dt.base_metavalue_id
+             WHERE dt.vendor = $1 AND dt.model_id = $2"#,
+            vendor,
+            model_id
+        )
+        .fetch_optional(&self.pool)
+        .await
+        .map_err(|e| map_db_err("DeviceType", e))?
+        .map(DeviceTypeRow::into_domain)
+        .transpose()
+    }
 }

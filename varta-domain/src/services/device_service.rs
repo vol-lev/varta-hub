@@ -1,0 +1,195 @@
+use std::collections::HashMap;
+
+use super::context::ServiceContext;
+use crate::error::{DomainError, DomainResult};
+use crate::models::device::{CreateDevice, Device, DeviceAggregate, DeviceId, UpdateDevice};
+use crate::models::device_type::{DeviceTypeId, SensorKey};
+use crate::models::sensor::CreateSensor;
+
+pub(super) async fn list(ctx: &ServiceContext) -> DomainResult<Vec<Device>> {
+    ctx.device_repo.get_all().await
+}
+
+pub(super) async fn get(ctx: &ServiceContext, id: DeviceId) -> DomainResult<Device> {
+    ctx.device_repo.get_by_id(id).await
+}
+
+pub(super) async fn register(
+    ctx: &mut ServiceContext,
+    device_type_id: DeviceTypeId,
+    device_name: String,
+    metadata_tags: HashMap<String, String>,
+) -> DomainResult<DeviceAggregate> {
+    if ctx.state.devices.contains_key(&device_name) {
+        return Err(DomainError::Duplicate {
+            entity: "Device",
+            id: device_name,
+        });
+    }
+
+    let device_type = ctx
+        .state
+        .device_types
+        .get(&device_type_id)
+        .ok_or_else(|| DomainError::NotFound {
+            entity: "DeviceType",
+            id: device_type_id.into_inner().to_string(),
+        })?
+        .clone();
+
+    let device_metadata = ctx.metadata_repo.upsert(&metadata_tags).await?;
+
+    let device = ctx
+        .device_repo
+        .create(&CreateDevice {
+            name: device_name.clone(),
+            device_type_id: Some(device_type_id),
+            device_address: None,
+            is_active: true,
+            metadata: device_metadata.clone(),
+        })
+        .await?;
+
+    let mut sensors = Vec::new();
+    let mut key_map = HashMap::new();
+
+    for sensor_def in device_type.definition() {
+        // merge: base type tags -> device tags -> sensor-specific tags
+        let mut sensor_tags = device_type
+            .base_metadata()
+            .map(|m| m.tags().clone())
+            .unwrap_or_default();
+        sensor_tags.extend(device_metadata.tags().clone());
+        sensor_tags.extend(sensor_def.tags().clone());
+
+        let effective_metadata = ctx.metadata_repo.upsert(&sensor_tags).await?;
+        let metric_id = sensor_def.metric().id();
+
+        let sensor = ctx
+            .sensor_repo
+            .create(&CreateSensor {
+                device_id: device.id(),
+                key: sensor_def.key().clone(),
+                sensor_name: Some(sensor_def.key().clone().into_inner()),
+                metric_id,
+                metadata: None,
+                effective_metadata,
+            })
+            .await?;
+
+        key_map.insert(sensor.key().clone(), sensor.id());
+        sensors.push(sensor);
+    }
+
+    let aggregate = DeviceAggregate::new(device, sensors);
+    ctx.state
+        .devices
+        .insert(device_name.clone(), aggregate.clone());
+    ctx.state.sensor_lookup.insert(device_name, key_map);
+    Ok(aggregate)
+}
+
+pub(super) async fn update(
+    ctx: &mut ServiceContext,
+    id: DeviceId,
+    name: String,
+    device_type_id: Option<DeviceTypeId>,
+    device_address: Option<String>,
+    is_active: bool,
+    metadata_tags: HashMap<String, String>,
+) -> DomainResult<Device> {
+    let old_name = ctx.state.devices.iter().find_map(|(key, agg)| {
+        if agg.device().id() == id {
+            Some(key.clone())
+        } else {
+            None
+        }
+    });
+
+    let metadata = ctx.metadata_repo.upsert(&metadata_tags).await?;
+    let updated = ctx
+        .device_repo
+        .update(&UpdateDevice {
+            id,
+            name: name.clone(),
+            device_type_id,
+            device_address,
+            is_active,
+            metadata,
+        })
+        .await?;
+
+    if let Some(old) = old_name {
+        let sensors = ctx
+            .state
+            .devices
+            .remove(&old)
+            .map(|agg| agg.sensors().clone())
+            .unwrap_or_default();
+        ctx.state
+            .devices
+            .insert(name.clone(), DeviceAggregate::new(updated.clone(), sensors));
+
+        if let Some(sensor_map) = ctx.state.sensor_lookup.remove(&old) {
+            ctx.state.sensor_lookup.insert(name, sensor_map);
+        }
+    }
+
+    Ok(updated)
+}
+
+pub(super) async fn delete(ctx: &mut ServiceContext, id: DeviceId) -> DomainResult<()> {
+    let rows = ctx.device_repo.delete(id).await?;
+    if rows == 0 {
+        return Err(DomainError::NotFound {
+            entity: "Device",
+            id: id.into_inner().to_string(),
+        });
+    }
+
+    let key_to_remove = ctx.state.devices.iter().find_map(|(key, agg)| {
+        if agg.device().id() == id {
+            Some(key.clone())
+        } else {
+            None
+        }
+    });
+
+    if let Some(key) = key_to_remove {
+        ctx.state.devices.remove(&key);
+        ctx.state.sensor_lookup.remove(&key);
+    }
+    ctx.state.quarantine.retain(|_, device_id| *device_id != id);
+
+    Ok(())
+}
+
+pub(super) async fn create(
+    ctx: &mut ServiceContext,
+    name: String,
+    device_type_id: Option<DeviceTypeId>,
+    device_address: Option<String>,
+    is_active: bool,
+    metadata_tags: HashMap<String, String>,
+) -> DomainResult<Device> {
+    let metadata = ctx.metadata_repo.upsert(&metadata_tags).await?;
+    let device = ctx
+        .device_repo
+        .create(&CreateDevice {
+            name: name.clone(),
+            device_type_id,
+            device_address,
+            is_active,
+            metadata,
+        })
+        .await?;
+    if device.is_active() {
+        ctx.state
+            .devices
+            .insert(name.clone(), DeviceAggregate::new(device.clone(), vec![]));
+        ctx.state
+            .sensor_lookup
+            .insert(name, HashMap::<SensorKey, _>::new());
+    }
+    Ok(device)
+}

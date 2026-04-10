@@ -13,7 +13,7 @@ use varta_domain::ports::device_repository::DeviceRepository;
 use varta_domain::ports::device_type_repository::DeviceTypeRepository;
 use varta_domain::ports::metadata_repository::MetadataRepository;
 use varta_domain::ports::sensor_repository::SensorRepository;
-use varta_domain::services::HubService;
+use varta_domain::services::HubDomain;
 
 use super::actor::StateKeeper;
 use super::messages::{Command, StateError};
@@ -32,7 +32,7 @@ impl StateHandle {
         metadata_repo: Box<dyn MetadataRepository>,
     ) -> (StateHandle, StateKeeper) {
         let (tx, rx) = mpsc::channel(buffer);
-        let service = HubService::new(device_type_repo, device_repo, sensor_repo, metadata_repo);
+        let service = HubDomain::new(device_type_repo, device_repo, sensor_repo, metadata_repo);
         let keeper = StateKeeper { rx, service };
         (StateHandle { tx }, keeper)
     }

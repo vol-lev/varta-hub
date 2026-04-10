@@ -1,12 +1,12 @@
 use tokio::sync::mpsc;
 use tracing::info;
-use varta_domain::services::HubService;
+use varta_domain::services::HubDomain;
 
 use super::messages::Command;
 
 pub struct StateKeeper {
     pub(super) rx: mpsc::Receiver<Command>,
-    pub(super) service: HubService,
+    pub(super) service: HubDomain,
 }
 
 impl StateKeeper {

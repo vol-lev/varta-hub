@@ -7,6 +7,8 @@ use super::context::ServiceContext;
 use crate::models::AsWritable;
 use crate::models::device::{CreateDevice, DeviceId};
 use crate::models::device_type::{DeviceType, SensorKey};
+use crate::models::measurement::CreateMeasurement;
+use crate::models::measurement_type::MeasurementTypeId;
 use crate::models::metadata::Metadata;
 use crate::models::snapshot::{SensorSnapshot, SystemInstant};
 use crate::models::value::SensorValue;
@@ -160,9 +162,7 @@ async fn provision_for_quarantine(
     }
     match ctx.sensor_repo.get_by_device(device_id).await {
         Ok(existing) if !existing.is_empty() => {
-            info!(
-                "skipping sensor provisioning for {device_address}: sensors already exist"
-            );
+            info!("skipping sensor provisioning for {device_address}: sensors already exist");
             return;
         }
         Err(e) => {
@@ -186,7 +186,7 @@ async fn provision_for_quarantine(
     }
 }
 
-pub(super) fn update_sensor_value(
+pub(super) async fn update_sensor_value(
     ctx: &mut ServiceContext,
     device_name: &str,
     sensor_key: &SensorKey,
@@ -203,8 +203,34 @@ pub(super) fn update_sensor_value(
         );
         return;
     };
-    let snapshot = SensorSnapshot::new(sensor_id, value, Utc::now());
+    let now = Utc::now();
+    let snapshot = SensorSnapshot::new(sensor_id, value.clone(), now);
     ctx.state.instant.update_reading(snapshot);
+
+    // Persist the reading - fire-and-forget, MQTT hot path must not stall.
+    if let Some(meta) = ctx.state.default_meta.clone() {
+        let measurement_type_id = measurement_type_for(&value);
+        let m = CreateMeasurement {
+            tick_ts: now,
+            reading_ts: now,
+            sensor_id,
+            metadata: meta,
+            measurement_type_id,
+            value,
+        };
+        if let Err(e) = ctx.measurement_repo.insert(&m).await {
+            error!("failed to persist measurement for sensor {sensor_id:?}: {e}");
+        }
+    }
+}
+
+fn measurement_type_for(value: &SensorValue) -> MeasurementTypeId {
+    match value {
+        SensorValue::Metric(_) => MeasurementTypeId::Metric,
+        SensorValue::Indicator(_) => MeasurementTypeId::Indicator,
+        SensorValue::Status(_) => MeasurementTypeId::Status,
+        SensorValue::Vector(_) => MeasurementTypeId::Vector,
+    }
 }
 
 pub(super) fn snapshot(ctx: &ServiceContext) -> &SystemInstant {
@@ -221,14 +247,17 @@ mod tests {
     use crate::error::{DomainError, DomainResult};
     use crate::models::device::{CreateDevice, Device, DeviceId, UpdateDevice};
     use crate::models::device_type::{
-        CreateDeviceType, DeviceType, DeviceTypeId, DeviceTypeName, SensorDefinition, UpdateDeviceType,
+        CreateDeviceType, DeviceType, DeviceTypeId, DeviceTypeName, SensorDefinition,
+        UpdateDeviceType,
     };
+    use crate::models::measurement::{CreateMeasurement, Measurement};
     use crate::models::measurement_type::MeasurementTypeId;
     use crate::models::metadata::{MetaValueId, Metadata};
     use crate::models::metric::{Metric, MetricId, MetricName};
     use crate::models::sensor::{CreateSensor, Sensor, SensorId, UpdateSensor};
     use crate::ports::device_repository::DeviceRepository;
     use crate::ports::device_type_repository::DeviceTypeRepository;
+    use crate::ports::measurement_repository::MeasurementRepository;
     use crate::ports::metadata_repository::MetadataRepository;
     use crate::ports::sensor_repository::SensorRepository;
     use crate::services::HubDomain;
@@ -268,6 +297,34 @@ mod tests {
         }
         async fn upsert(&self, _: &HashMap<String, String>) -> DomainResult<Metadata> {
             Ok(empty_meta())
+        }
+    }
+
+    struct StubMeasurementRepo;
+
+    #[async_trait]
+    impl MeasurementRepository for StubMeasurementRepo {
+        async fn insert(&self, _: &CreateMeasurement) -> DomainResult<u64> {
+            Ok(1)
+        }
+        async fn insert_batch(&self, inputs: &[CreateMeasurement]) -> DomainResult<u64> {
+            Ok(inputs.len() as u64)
+        }
+        async fn query(
+            &self,
+            _: SensorId,
+            _: chrono::DateTime<chrono::Utc>,
+            _: chrono::DateTime<chrono::Utc>,
+        ) -> DomainResult<Vec<Measurement>> {
+            Ok(vec![])
+        }
+        async fn query_detail(
+            &self,
+            _: SensorId,
+            _: chrono::DateTime<chrono::Utc>,
+            _: chrono::DateTime<chrono::Utc>,
+        ) -> DomainResult<Vec<crate::models::measurement::MeasurementDetail>> {
+            Ok(vec![])
         }
     }
 
@@ -383,6 +440,7 @@ mod tests {
             dev_repo,
             Box::new(StubSensorRepo),
             Box::new(StubMetadataRepo),
+            Box::new(StubMeasurementRepo),
         )
     }
 
@@ -391,7 +449,13 @@ mod tests {
         dev_repo: Box<dyn DeviceRepository>,
         sensor_repo: Box<dyn SensorRepository>,
     ) -> HubDomain {
-        HubDomain::new(dt_repo, dev_repo, sensor_repo, Box::new(StubMetadataRepo))
+        HubDomain::new(
+            dt_repo,
+            dev_repo,
+            sensor_repo,
+            Box::new(StubMetadataRepo),
+            Box::new(StubMeasurementRepo),
+        )
     }
 
     fn make_metric() -> Metric {
@@ -692,7 +756,8 @@ mod tests {
         );
         // load_from_db populates state.device_types so the backfill lookup works
         hub.load_from_db().await;
-        hub.announce_device("0xEE".into(), "sensor".into(), None, None).await;
+        hub.announce_device("0xEE".into(), "sensor".into(), None, None)
+            .await;
 
         let sensors = created_sensors.lock().unwrap();
         assert_eq!(sensors.len(), 2, "expected backfilled battery + temp");

@@ -6,7 +6,7 @@ use varta_domain::models::device::{Device, DeviceId};
 use varta_domain::models::device_type::{
     DeviceType, DeviceTypeId, DeviceTypeName, SensorDefinition, SensorKey,
 };
-use varta_domain::models::measurement::Measurement;
+use varta_domain::models::measurement::{Measurement, MeasurementDetail};
 use varta_domain::models::measurement_type::MeasurementTypeId;
 use varta_domain::models::metadata::{MetaValueId, Metadata};
 use varta_domain::models::metric::{Metric, MetricId, MetricName};
@@ -173,6 +173,44 @@ impl MeasurementRow {
             MeasurementTypeId::try_from(self.measurement_type_id)?,
             value,
         ))
+    }
+}
+
+pub(crate) struct MeasurementDetailRow {
+    pub tick_ts: i64,
+    pub reading_ts: i64,
+    pub sensor_id: i64,
+    pub sensor_name: Option<String>,
+    pub device_name: String,
+    pub metric_name: String,
+    pub unit_symbol: Option<String>,
+    pub tags_json: Option<String>,
+    pub val_int: Option<f64>,
+    pub val_bool: Option<i64>,
+    pub val_str: Option<String>,
+    pub val_vec: Option<String>,
+}
+
+impl MeasurementDetailRow {
+    pub fn into_domain(self) -> DomainResult<MeasurementDetail> {
+        let tags: HashMap<String, String> = match self.tags_json {
+            Some(ref s) => {
+                serde_json::from_str(s).map_err(|e| DomainError::Internal(Box::new(e)))?
+            }
+            None => HashMap::new(),
+        };
+        let value = extract_sensor_value(self.val_int, self.val_bool, self.val_str, self.val_vec)?;
+        Ok(MeasurementDetail {
+            tick_ts: from_ts(self.tick_ts),
+            reading_ts: from_ts(self.reading_ts),
+            sensor_id: SensorId::new(self.sensor_id),
+            sensor_name: self.sensor_name,
+            device_name: self.device_name,
+            metric: self.metric_name,
+            unit: self.unit_symbol,
+            tags,
+            value,
+        })
     }
 }
 

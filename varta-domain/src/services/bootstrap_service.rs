@@ -8,6 +8,12 @@ use crate::models::device_type::SensorKey;
 
 // Loads device types, active devices, and their sensors into in-memory state on startup.
 pub(super) async fn load(ctx: &mut ServiceContext) {
+    // Pre-load empty metadata once so measurements don't need a per-reading upsert.
+    match ctx.metadata_repo.upsert(&HashMap::new()).await {
+        Ok(m) => ctx.state.set_default_meta(m.id().into_inner()),
+        Err(e) => error!("Failed to upsert default metadata: {e}"),
+    }
+
     match ctx.device_type_repo.get_all().await {
         Ok(types) => {
             for dt in types {

@@ -2,11 +2,11 @@ use async_trait::async_trait;
 use chrono::{DateTime, Utc};
 use sqlx::SqlitePool;
 use varta_domain::error::DomainResult;
-use varta_domain::models::measurement::{CreateMeasurement, Measurement};
+use varta_domain::models::measurement::{CreateMeasurement, Measurement, MeasurementDetail};
 use varta_domain::models::sensor::SensorId;
 use varta_domain::ports::measurement_repository::MeasurementRepository;
 
-use crate::db_rows::{MeasurementRow, sensor_value_columns};
+use crate::db_rows::{MeasurementDetailRow, MeasurementRow, sensor_value_columns};
 use crate::error::map_db_err;
 
 pub struct SqliteMeasurementRepo {
@@ -116,5 +116,41 @@ impl MeasurementRepository for SqliteMeasurementRepo {
         .await
         .map_err(|e| map_db_err("Measurement", e))?;
         rows.into_iter().map(MeasurementRow::into_domain).collect()
+    }
+
+    async fn query_detail(
+        &self,
+        sensor_id: SensorId,
+        from: DateTime<Utc>,
+        to: DateTime<Utc>,
+    ) -> DomainResult<Vec<MeasurementDetail>> {
+        let sensor_id_val = sensor_id.into_inner();
+        let from_ts_val = from.timestamp();
+        let to_ts_val = to.timestamp();
+        let rows = sqlx::query_as!(
+            MeasurementDetailRow,
+            r#"SELECT
+                tick_ts AS "tick_ts!",
+                reading_ts AS "reading_ts!",
+                sensor_id AS "sensor_id!",
+                sensor_name,
+                device_name AS "device_name!",
+                metric_name AS "metric_name!",
+                unit_symbol,
+                tags_json,
+                val_int, val_bool, val_str, val_vec
+             FROM telem_v_telemetry
+             WHERE sensor_id = $1 AND tick_ts BETWEEN $2 AND $3
+             ORDER BY tick_ts"#,
+            sensor_id_val,
+            from_ts_val,
+            to_ts_val
+        )
+        .fetch_all(&self.pool)
+        .await
+        .map_err(|e| map_db_err("Measurement", e))?;
+        rows.into_iter()
+            .map(MeasurementDetailRow::into_domain)
+            .collect()
     }
 }

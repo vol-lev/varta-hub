@@ -2,6 +2,7 @@ pub mod device_types;
 pub mod devices;
 pub mod error;
 pub mod health;
+pub mod measurements;
 pub mod metrics;
 pub mod openapi;
 pub mod sensors;
@@ -18,20 +19,24 @@ use tracing::{Span, field};
 use utoipa::OpenApi;
 use utoipa_axum::router::OpenApiRouter;
 use utoipa_swagger_ui::SwaggerUi;
+use varta_domain::ports::measurement_repository::MeasurementRepository;
 use varta_domain::ports::metadata_repository::MetadataRepository;
 use varta_domain::ports::metric_repository::MetricRepository;
 use varta_domain::ports::unit_repository::UnitRepository;
 
 use crate::app::state_keeper::StateHandle;
 
-pub fn router() -> (Router, utoipa::openapi::OpenApi) {
+pub fn router(
+    measurement_repo: Arc<dyn MeasurementRepository>,
+) -> (Router, utoipa::openapi::OpenApi) {
     let app = OpenApiRouter::with_openapi(ApiDoc::openapi())
         .merge(health::router())
         .merge(device_types::router())
         .merge(devices::router())
         .merge(sensors::router())
         .merge(metrics::router())
-        .merge(units::router());
+        .merge(units::router())
+        .merge(measurements::router(measurement_repo));
     app.split_for_parts()
 }
 
@@ -42,11 +47,12 @@ pub async fn serve<F>(
     metric_repo: Arc<dyn MetricRepository + Send + Sync>,
     unit_repo: Arc<dyn UnitRepository + Send + Sync>,
     metadata_repo: Arc<dyn MetadataRepository + Send + Sync>,
+    measurement_repo: Arc<dyn MeasurementRepository>,
 ) -> anyhow::Result<()>
 where
     F: std::future::Future<Output = ()> + Send + 'static,
 {
-    let (app, spec) = router();
+    let (app, spec) = router(measurement_repo);
     let app = app
         .layer(Extension(state))
         .layer(Extension(metric_repo))

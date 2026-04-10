@@ -2,6 +2,7 @@ use std::collections::HashMap;
 
 use crate::models::device::{DeviceAggregate, DeviceId};
 use crate::models::device_type::{DeviceType, DeviceTypeId, SensorKey};
+use crate::models::metadata::{MetaValueId, Metadata};
 use crate::models::sensor::SensorId;
 use crate::models::snapshot::SystemInstant;
 
@@ -15,6 +16,8 @@ pub struct HubState {
     pub(crate) instant: SystemInstant,
     /// device_address -> DeviceId  (quarantined/unidentified devices)
     pub(crate) quarantine: HashMap<String, DeviceId>,
+    /// cached empty metadata, used when persisting measurements (avoids per-reading upsert)
+    pub(crate) default_meta: Option<Metadata>,
 }
 
 impl HubState {
@@ -25,7 +28,12 @@ impl HubState {
             devices: HashMap::new(),
             sensor_lookup: HashMap::new(),
             quarantine: HashMap::new(),
+            default_meta: None,
         }
+    }
+
+    pub fn set_default_meta(&mut self, id: i64) {
+        self.default_meta = Some(Metadata::new(MetaValueId::new(id), HashMap::new()));
     }
 
     pub fn device_types(&self) -> &HashMap<DeviceTypeId, DeviceType> {

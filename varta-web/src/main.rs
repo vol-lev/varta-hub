@@ -7,10 +7,12 @@ use clap::Parser;
 use tokio::signal;
 use varta_db::repos::device_repo::SqliteDeviceRepo;
 use varta_db::repos::device_type_repo::SqliteDeviceTypeRepo;
+use varta_db::repos::measurement_repo::SqliteMeasurementRepo;
 use varta_db::repos::metadata_repo::SqliteMetadataRepo;
 use varta_db::repos::metric_repo::SqliteMetricRepo;
 use varta_db::repos::sensor_repo::SqliteSensorRepo;
 use varta_db::repos::unit_repo::SqliteUnitRepo;
+use varta_domain::ports::measurement_repository::MeasurementRepository;
 use varta_domain::ports::metadata_repository::MetadataRepository;
 use varta_domain::ports::metric_repository::MetricRepository;
 use varta_domain::ports::unit_repository::UnitRepository;
@@ -49,6 +51,7 @@ async fn main() -> anyhow::Result<()> {
         Box::new(SqliteDeviceRepo::new(pool.clone())),
         Box::new(SqliteSensorRepo::new(pool.clone())),
         Box::new(SqliteMetadataRepo::new(pool.clone())),
+        Box::new(SqliteMeasurementRepo::new(pool.clone())),
     );
 
     // Spawn actor (loads from DB, then enters message loop)
@@ -60,6 +63,8 @@ async fn main() -> anyhow::Result<()> {
         Arc::new(SqliteUnitRepo::new(pool.clone()));
     let metadata_repo: Arc<dyn MetadataRepository + Send + Sync> =
         Arc::new(SqliteMetadataRepo::new(pool.clone()));
+    let measurement_repo: Arc<dyn MeasurementRepository> =
+        Arc::new(SqliteMeasurementRepo::new(pool.clone()));
 
     // Spawn MQTT subscriber
     let mqtt_config = varta_mqtt::config::MqttConfig {
@@ -109,6 +114,7 @@ async fn main() -> anyhow::Result<()> {
         metric_repo,
         unit_repo,
         metadata_repo,
+        measurement_repo,
     )
     .await?;
     Ok(())

@@ -11,6 +11,7 @@ use varta_domain::models::snapshot::SystemInstant;
 use varta_domain::models::value::SensorValue;
 use varta_domain::ports::device_repository::DeviceRepository;
 use varta_domain::ports::device_type_repository::DeviceTypeRepository;
+use varta_domain::ports::measurement_repository::MeasurementRepository;
 use varta_domain::ports::metadata_repository::MetadataRepository;
 use varta_domain::ports::sensor_repository::SensorRepository;
 use varta_domain::services::HubDomain;
@@ -30,9 +31,16 @@ impl StateHandle {
         device_repo: Box<dyn DeviceRepository>,
         sensor_repo: Box<dyn SensorRepository>,
         metadata_repo: Box<dyn MetadataRepository>,
+        measurement_repo: Box<dyn MeasurementRepository>,
     ) -> (StateHandle, StateKeeper) {
         let (tx, rx) = mpsc::channel(buffer);
-        let service = HubDomain::new(device_type_repo, device_repo, sensor_repo, metadata_repo);
+        let service = HubDomain::new(
+            device_type_repo,
+            device_repo,
+            sensor_repo,
+            metadata_repo,
+            measurement_repo,
+        );
         let keeper = StateKeeper { rx, service };
         (StateHandle { tx }, keeper)
     }

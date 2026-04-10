@@ -1,3 +1,5 @@
+use std::collections::HashMap;
+
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 
@@ -60,6 +62,20 @@ impl Measurement {
     pub fn value(&self) -> &SensorValue {
         &self.value
     }
+}
+
+/// Enriched read model returned by the measurements query endpoint.
+#[derive(Debug, Clone)]
+pub struct MeasurementDetail {
+    pub tick_ts: DateTime<Utc>,
+    pub reading_ts: DateTime<Utc>,
+    pub sensor_id: SensorId,
+    pub sensor_name: Option<String>,
+    pub device_name: String,
+    pub metric: String,
+    pub unit: Option<String>,
+    pub tags: HashMap<String, String>,
+    pub value: SensorValue,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

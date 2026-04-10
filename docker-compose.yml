@@ -1,4 +1,16 @@
 services:
+  grafana:
+    image: grafana/grafana-oss:latest
+    container_name: varta-grafana
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    environment:
+      - GF_INSTALL_PLUGINS=yesoreyeram-infinity-datasource
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - ./deploy/grafana/provisioning:/etc/grafana/provisioning
+
   # The MQTT Broker
   mosquitto:
     image: eclipse-mosquitto:latest
@@ -25,3 +37,6 @@ services:
       - "8080:8080"
     environment:
       - TZ=Europe/Kyiv
+
+volumes:
+  grafana_data:

@@ -143,19 +143,25 @@ CREATE TABLE snap_instants (
     data TEXT NOT NULL -- JSON payload of the full system state
 ) STRICT;
 
--- views schema
 
--- human readable telemetry view
-CREATE VIEW v_telemetry AS
-SELECT 
-    datetime(tm.tick_ts, 'unixepoch') AS tick_iso,
+-- telemetry view with enriched context for API queries
+CREATE VIEW telem_v_telemetry AS
+SELECT
+    tm.tick_ts,
+    tm.reading_ts,
     tm.sensor_id,
+    cs.sensor_name,
+    cd.name AS device_name,
     cm.name AS metric_name,
-    cmt.name AS measurement_type,
+    cu.symbol AS unit_symbol,
+    mv.data AS tags_json,
     tm.val_int,
     tm.val_bool,
-    tm.val_str
+    tm.val_str,
+    tm.val_vec
 FROM telem_measurements tm
-JOIN cfg_sensors cs ON tm.sensor_id = cs.id
-JOIN cfg_metrics cm ON cs.metric_id = cm.id
-JOIN cfg_measurement_types cmt ON tm.measurement_type_id = cmt.id;
+JOIN cfg_sensors cs ON cs.id = tm.sensor_id
+JOIN cfg_devices cd ON cd.id = cs.device_id
+JOIN cfg_metrics cm ON cm.id = cs.metric_id
+LEFT JOIN cfg_units cu ON cu.id = cm.unit_id
+LEFT JOIN cfg_meta_values mv ON mv.id = cs.effective_metavalue_id;

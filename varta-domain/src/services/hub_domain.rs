@@ -16,6 +16,7 @@ use crate::models::snapshot::SystemInstant;
 use crate::models::value::SensorValue;
 use crate::ports::device_repository::DeviceRepository;
 use crate::ports::device_type_repository::DeviceTypeRepository;
+use crate::ports::measurement_repository::MeasurementRepository;
 use crate::ports::metadata_repository::MetadataRepository;
 use crate::ports::sensor_repository::SensorRepository;
 
@@ -32,9 +33,16 @@ impl HubDomain {
         device_repo: Box<dyn DeviceRepository>,
         sensor_repo: Box<dyn SensorRepository>,
         metadata_repo: Box<dyn MetadataRepository>,
+        measurement_repo: Box<dyn MeasurementRepository>,
     ) -> Self {
         Self {
-            ctx: ServiceContext::new(device_type_repo, device_repo, sensor_repo, metadata_repo),
+            ctx: ServiceContext::new(
+                device_type_repo,
+                device_repo,
+                sensor_repo,
+                metadata_repo,
+                measurement_repo,
+            ),
         }
     }
 
@@ -214,13 +222,13 @@ impl HubDomain {
         .await;
     }
 
-    pub fn update_sensor_value(
+    pub async fn update_sensor_value(
         &mut self,
         device_name: &str,
         sensor_key: &SensorKey,
         value: SensorValue,
     ) {
-        ingest_service::update_sensor_value(&mut self.ctx, device_name, sensor_key, value);
+        ingest_service::update_sensor_value(&mut self.ctx, device_name, sensor_key, value).await;
     }
 
     pub fn snapshot(&self) -> &SystemInstant {

@@ -167,7 +167,8 @@ impl StateKeeper {
                 value,
             } => {
                 self.service
-                    .update_sensor_value(&device_name, &sensor_key, value);
+                    .update_sensor_value(&device_name, &sensor_key, value)
+                    .await;
             }
             Command::GetSnapshot { reply } => {
                 let _ = reply.send(self.service.snapshot().clone());

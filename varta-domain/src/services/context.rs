@@ -1,6 +1,7 @@
 use super::hub_state::HubState;
 use crate::ports::device_repository::DeviceRepository;
 use crate::ports::device_type_repository::DeviceTypeRepository;
+use crate::ports::measurement_repository::MeasurementRepository;
 use crate::ports::metadata_repository::MetadataRepository;
 use crate::ports::sensor_repository::SensorRepository;
 
@@ -11,6 +12,7 @@ pub(super) struct ServiceContext {
     pub(super) device_repo: Box<dyn DeviceRepository>,
     pub(super) sensor_repo: Box<dyn SensorRepository>,
     pub(super) metadata_repo: Box<dyn MetadataRepository>,
+    pub(super) measurement_repo: Box<dyn MeasurementRepository>,
 }
 
 impl ServiceContext {
@@ -19,6 +21,7 @@ impl ServiceContext {
         device_repo: Box<dyn DeviceRepository>,
         sensor_repo: Box<dyn SensorRepository>,
         metadata_repo: Box<dyn MetadataRepository>,
+        measurement_repo: Box<dyn MeasurementRepository>,
     ) -> Self {
         Self {
             state: HubState::new(),
@@ -26,6 +29,7 @@ impl ServiceContext {
             device_repo,
             sensor_repo,
             metadata_repo,
+            measurement_repo,
         }
     }
 }

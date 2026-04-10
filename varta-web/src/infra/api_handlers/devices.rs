@@ -320,7 +320,12 @@ pub async fn delete_sensor(
 pub fn router() -> OpenApiRouter<()> {
     OpenApiRouter::new()
         .routes(routes!(list_devices, create_device))
-    .routes(routes!(get_device, update_device, patch_device, delete_device))
+        .routes(routes!(
+            get_device,
+            update_device,
+            patch_device,
+            delete_device
+        ))
         .routes(routes!(get_sensors_for_device, create_sensor))
         .routes(routes!(update_sensor, delete_sensor))
 }

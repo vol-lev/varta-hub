@@ -7,18 +7,18 @@ use crate::models::device_type::{DeviceType, DeviceTypeId, SensorKey};
 use crate::models::metadata::Metadata;
 use crate::models::sensor::{CreateSensor, Sensor, SensorId};
 
-pub(super) async fn list(ctx: &ServiceContext) -> DomainResult<Vec<Device>> {
-    ctx.device_repo.get_all().await
+pub async fn list(ctx: &ServiceContext) -> DomainResult<Vec<Device>> {
+    ctx.container.device_repo.get_all().await
 }
 
-pub(super) async fn get(ctx: &ServiceContext, id: DeviceId) -> DomainResult<Device> {
-    ctx.device_repo.get_by_id(id).await
+pub async fn get(ctx: &ServiceContext, id: DeviceId) -> DomainResult<Device> {
+    ctx.container.device_repo.get_by_id(id).await
 }
 
-// Builds and persists sensors for a device from its type definition.
-// Returns the created sensors and their (key -> id) map.
-// Caller decides whether to insert into sensor_lookup (active devices only).
-pub(super) async fn provision_sensors(
+/// Builds and persists sensors for a device from its type definition.
+/// Returns the created sensors and their (key -> id) map.
+/// Caller decides whether to insert into sensor_lookup (active devices only).
+pub async fn provision_sensors(
     ctx: &mut ServiceContext,
     device_id: DeviceId,
     device_type: &DeviceType,
@@ -36,10 +36,11 @@ pub(super) async fn provision_sensors(
         sensor_tags.extend(device_metadata.tags().clone());
         sensor_tags.extend(sensor_def.tags().clone());
 
-        let effective_metadata = ctx.metadata_repo.upsert(&sensor_tags).await?;
+        let effective_metadata = ctx.container.metadata_repo.upsert(&sensor_tags).await?;
         let metric_id = sensor_def.metric().id();
 
         let sensor = ctx
+            .container
             .sensor_repo
             .create(&CreateSensor {
                 device_id,
@@ -58,7 +59,7 @@ pub(super) async fn provision_sensors(
     Ok((sensors, key_map))
 }
 
-pub(super) async fn register(
+pub async fn register(
     ctx: &mut ServiceContext,
     device_type_id: DeviceTypeId,
     device_name: String,
@@ -81,9 +82,10 @@ pub(super) async fn register(
         })?
         .clone();
 
-    let device_metadata = ctx.metadata_repo.upsert(&metadata_tags).await?;
+    let device_metadata = ctx.container.metadata_repo.upsert(&metadata_tags).await?;
 
     let device = ctx
+        .container
         .device_repo
         .create(&CreateDevice {
             name: device_name.clone(),
@@ -105,7 +107,7 @@ pub(super) async fn register(
     Ok(aggregate)
 }
 
-pub(super) async fn update(
+pub async fn update(
     ctx: &mut ServiceContext,
     id: DeviceId,
     name: String,
@@ -122,8 +124,9 @@ pub(super) async fn update(
         }
     });
 
-    let metadata = ctx.metadata_repo.upsert(&metadata_tags).await?;
+    let metadata = ctx.container.metadata_repo.upsert(&metadata_tags).await?;
     let updated = ctx
+        .container
         .device_repo
         .update(&UpdateDevice {
             id,
@@ -148,7 +151,7 @@ pub(super) async fn update(
             ctx.state.sensor_lookup.remove(&old);
             sensors
         } else {
-            ctx.sensor_repo.get_by_device(id).await?
+            ctx.container.sensor_repo.get_by_device(id).await?
         };
 
         let mut key_map = HashMap::new();
@@ -177,8 +180,8 @@ pub(super) async fn update(
     Ok(updated)
 }
 
-pub(super) async fn delete(ctx: &mut ServiceContext, id: DeviceId) -> DomainResult<()> {
-    let rows = ctx.device_repo.delete(id).await?;
+pub async fn delete(ctx: &mut ServiceContext, id: DeviceId) -> DomainResult<()> {
+    let rows = ctx.container.device_repo.delete(id).await?;
     if rows == 0 {
         return Err(DomainError::NotFound {
             entity: "Device",
@@ -203,7 +206,7 @@ pub(super) async fn delete(ctx: &mut ServiceContext, id: DeviceId) -> DomainResu
     Ok(())
 }
 
-pub(super) async fn create(
+pub async fn create(
     ctx: &mut ServiceContext,
     name: String,
     device_type_id: Option<DeviceTypeId>,
@@ -211,8 +214,9 @@ pub(super) async fn create(
     is_active: bool,
     metadata_tags: HashMap<String, String>,
 ) -> DomainResult<Device> {
-    let metadata = ctx.metadata_repo.upsert(&metadata_tags).await?;
+    let metadata = ctx.container.metadata_repo.upsert(&metadata_tags).await?;
     let device = ctx
+        .container
         .device_repo
         .create(&CreateDevice {
             name: name.clone(),

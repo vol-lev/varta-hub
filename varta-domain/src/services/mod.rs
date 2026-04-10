@@ -1,11 +1,10 @@
-mod bootstrap_service;
+pub mod bootstrap_service;
 mod context;
-mod device_service;
-mod device_type_service;
-mod hub_domain;
+pub mod device_service;
+pub mod device_type_service;
 mod hub_state;
-mod ingest_service;
-mod sensor_service;
+pub mod ingest_service;
+pub mod sensor_service;
 
-pub use hub_domain::HubDomain;
+pub use context::{ServiceContainer, ServiceContext};
 pub use hub_state::HubState;

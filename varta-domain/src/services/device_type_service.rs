@@ -2,11 +2,11 @@ use super::context::ServiceContext;
 use crate::error::{DomainError, DomainResult};
 use crate::models::device_type::{CreateDeviceType, DeviceType, DeviceTypeId, UpdateDeviceType};
 
-pub(super) fn list(ctx: &ServiceContext) -> Vec<DeviceType> {
+pub fn list(ctx: &ServiceContext) -> Vec<DeviceType> {
     ctx.state.device_types.values().cloned().collect()
 }
 
-pub(super) fn get(ctx: &ServiceContext, id: DeviceTypeId) -> DomainResult<DeviceType> {
+pub fn get(ctx: &ServiceContext, id: DeviceTypeId) -> DomainResult<DeviceType> {
     ctx.state
         .device_types
         .get(&id)
@@ -17,7 +17,7 @@ pub(super) fn get(ctx: &ServiceContext, id: DeviceTypeId) -> DomainResult<Device
         })
 }
 
-pub(super) async fn register(
+pub async fn register(
     ctx: &mut ServiceContext,
     input: CreateDeviceType,
 ) -> DomainResult<DeviceType> {
@@ -33,23 +33,20 @@ pub(super) async fn register(
             id: name_str,
         });
     }
-    let dt = ctx.device_type_repo.create(&input).await?;
+    let dt = ctx.container.device_type_repo.create(&input).await?;
     ctx.state.device_types.insert(dt.id(), dt.clone());
     Ok(dt)
 }
 
-pub(super) async fn update(
-    ctx: &mut ServiceContext,
-    input: UpdateDeviceType,
-) -> DomainResult<DeviceType> {
+pub async fn update(ctx: &mut ServiceContext, input: UpdateDeviceType) -> DomainResult<DeviceType> {
     let id = input.id;
-    let updated = ctx.device_type_repo.update(&input).await?;
+    let updated = ctx.container.device_type_repo.update(&input).await?;
     ctx.state.device_types.insert(id, updated.clone());
     Ok(updated)
 }
 
-pub(super) async fn delete(ctx: &mut ServiceContext, id: DeviceTypeId) -> DomainResult<()> {
-    let rows = ctx.device_type_repo.delete(id).await?;
+pub async fn delete(ctx: &mut ServiceContext, id: DeviceTypeId) -> DomainResult<()> {
+    let rows = ctx.container.device_type_repo.delete(id).await?;
     if rows == 0 {
         return Err(DomainError::NotFound {
             entity: "DeviceType",

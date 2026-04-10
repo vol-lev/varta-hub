@@ -6,15 +6,15 @@ use super::context::ServiceContext;
 use crate::models::device::DeviceAggregate;
 use crate::models::device_type::SensorKey;
 
-// Loads device types, active devices, and their sensors into in-memory state on startup.
-pub(super) async fn load(ctx: &mut ServiceContext) {
+/// Loads device types, active devices, and their sensors into in-memory state on startup.
+pub async fn load(ctx: &mut ServiceContext) {
     // Pre-load empty metadata once so measurements don't need a per-reading upsert.
-    match ctx.metadata_repo.upsert(&HashMap::new()).await {
+    match ctx.container.metadata_repo.upsert(&HashMap::new()).await {
         Ok(m) => ctx.state.set_default_meta(m.id().into_inner()),
         Err(e) => error!("Failed to upsert default metadata: {e}"),
     }
 
-    match ctx.device_type_repo.get_all().await {
+    match ctx.container.device_type_repo.get_all().await {
         Ok(types) => {
             for dt in types {
                 ctx.state.device_types.insert(dt.id(), dt);
@@ -23,7 +23,7 @@ pub(super) async fn load(ctx: &mut ServiceContext) {
         Err(e) => error!("Failed to load device types from DB: {e}"),
     }
 
-    match ctx.device_repo.get_all().await {
+    match ctx.container.device_repo.get_all().await {
         Ok(devices) => {
             for device in devices {
                 if !device.is_active() {
@@ -36,7 +36,7 @@ pub(super) async fn load(ctx: &mut ServiceContext) {
                 let device_id = device.id();
                 let name = device.name().to_string();
 
-                match ctx.sensor_repo.get_by_device(device_id).await {
+                match ctx.container.sensor_repo.get_by_device(device_id).await {
                     Ok(sensors) => {
                         let mut key_map: HashMap<SensorKey, _> = HashMap::new();
                         for s in &sensors {

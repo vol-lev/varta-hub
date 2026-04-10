@@ -13,7 +13,7 @@ use crate::models::metadata::Metadata;
 use crate::models::snapshot::{SensorSnapshot, SystemInstant};
 use crate::models::value::SensorValue;
 
-pub(super) async fn announce_device(
+pub async fn announce_device(
     ctx: &mut ServiceContext,
     device_address: String,
     friendly_name: String,
@@ -27,7 +27,12 @@ pub(super) async fn announce_device(
     // Try to resolve device type from vendor + model if both are present.
     let resolved_type = resolve_device_type(ctx, vendor.as_deref(), model_id.as_deref()).await;
 
-    match ctx.device_repo.get_by_device_address(&device_address).await {
+    match ctx
+        .container
+        .device_repo
+        .get_by_device_address(&device_address)
+        .await
+    {
         Ok(Some(device)) => {
             if device.is_active() {
                 return;
@@ -37,7 +42,7 @@ pub(super) async fn announce_device(
                 if let Some(ref dt) = resolved_type {
                     let mut writable = device.as_writable();
                     writable.device_type_id = Some(dt.id());
-                    match ctx.device_repo.update(&writable).await {
+                    match ctx.container.device_repo.update(&writable).await {
                         Ok(_) => {
                             info!(
                                 "assigned device type {:?} to existing device {device_address}",
@@ -77,7 +82,7 @@ pub(super) async fn announce_device(
         }
         Ok(None) => {
             let tags = HashMap::new();
-            let metadata = match ctx.metadata_repo.upsert(&tags).await {
+            let metadata = match ctx.container.metadata_repo.upsert(&tags).await {
                 Ok(m) => m,
                 Err(e) => {
                     error!("AnnounceDevice: failed to upsert metadata for {device_address}: {e}");
@@ -86,6 +91,7 @@ pub(super) async fn announce_device(
             };
             let type_id = resolved_type.as_ref().map(|dt| dt.id());
             match ctx
+                .container
                 .device_repo
                 .create(&CreateDevice {
                     name: friendly_name,
@@ -135,6 +141,7 @@ async fn resolve_device_type(
 ) -> Option<DeviceType> {
     let (vendor, model_id) = vendor.zip(model_id)?;
     match ctx
+        .container
         .device_type_repo
         .find_by_vendor_and_model(vendor, model_id)
         .await
@@ -148,8 +155,8 @@ async fn resolve_device_type(
     }
 }
 
-// Provisions sensors for a quarantined/inactive device. Idempotent - skips if sensors exist.
-// Does not touch sensor_lookup since the device is inactive.
+/// Provisions sensors for a quarantined/inactive device. Idempotent - skips if sensors exist.
+/// Does not touch sensor_lookup since the device is inactive.
 async fn provision_for_quarantine(
     ctx: &mut ServiceContext,
     device_id: DeviceId,
@@ -160,7 +167,7 @@ async fn provision_for_quarantine(
     if device_type.definition().is_empty() {
         return;
     }
-    match ctx.sensor_repo.get_by_device(device_id).await {
+    match ctx.container.sensor_repo.get_by_device(device_id).await {
         Ok(existing) if !existing.is_empty() => {
             info!("skipping sensor provisioning for {device_address}: sensors already exist");
             return;
@@ -186,7 +193,7 @@ async fn provision_for_quarantine(
     }
 }
 
-pub(super) async fn update_sensor_value(
+pub async fn update_sensor_value(
     ctx: &mut ServiceContext,
     device_name: &str,
     sensor_key: &SensorKey,
@@ -218,7 +225,7 @@ pub(super) async fn update_sensor_value(
             measurement_type_id,
             value,
         };
-        if let Err(e) = ctx.measurement_repo.insert(&m).await {
+        if let Err(e) = ctx.container.measurement_repo.insert(&m).await {
             error!("failed to persist measurement for sensor {sensor_id:?}: {e}");
         }
     }
@@ -233,7 +240,7 @@ fn measurement_type_for(value: &SensorValue) -> MeasurementTypeId {
     }
 }
 
-pub(super) fn snapshot(ctx: &ServiceContext) -> &SystemInstant {
+pub fn snapshot(ctx: &ServiceContext) -> &SystemInstant {
     &ctx.state.instant
 }
 
@@ -260,7 +267,7 @@ mod tests {
     use crate::ports::measurement_repository::MeasurementRepository;
     use crate::ports::metadata_repository::MetadataRepository;
     use crate::ports::sensor_repository::SensorRepository;
-    use crate::services::HubDomain;
+    use crate::services::{ServiceContainer, ServiceContext};
 
     fn empty_meta() -> Metadata {
         Metadata::new(MetaValueId::new(1), HashMap::new())
@@ -434,28 +441,28 @@ mod tests {
     fn build_hub(
         dt_repo: Box<dyn DeviceTypeRepository>,
         dev_repo: Box<dyn DeviceRepository>,
-    ) -> HubDomain {
-        HubDomain::new(
+    ) -> ServiceContext {
+        ServiceContext::new(ServiceContainer::new(
             dt_repo,
             dev_repo,
             Box::new(StubSensorRepo),
             Box::new(StubMetadataRepo),
             Box::new(StubMeasurementRepo),
-        )
+        ))
     }
 
     fn build_hub_full(
         dt_repo: Box<dyn DeviceTypeRepository>,
         dev_repo: Box<dyn DeviceRepository>,
         sensor_repo: Box<dyn SensorRepository>,
-    ) -> HubDomain {
-        HubDomain::new(
+    ) -> ServiceContext {
+        ServiceContext::new(ServiceContainer::new(
             dt_repo,
             dev_repo,
             sensor_repo,
             Box::new(StubMetadataRepo),
             Box::new(StubMeasurementRepo),
-        )
+        ))
     }
 
     fn make_metric() -> Metric {
@@ -584,7 +591,8 @@ mod tests {
             Box::new(StubDeviceTypeRepo { hit: Some(dt) }),
             Box::new(repo),
         );
-        hub.announce_device(
+        super::announce_device(
+            &mut hub,
             "0xAA".into(),
             "sensor".into(),
             Some("ACME".into()),
@@ -606,7 +614,8 @@ mod tests {
             updated: Arc::new(Mutex::new(vec![])),
         };
         let mut hub = build_hub(Box::new(StubDeviceTypeRepo { hit: None }), Box::new(repo));
-        hub.announce_device(
+        super::announce_device(
+            &mut hub,
             "0xBB".into(),
             "unknown".into(),
             Some("UNKNOWN".into()),
@@ -633,7 +642,8 @@ mod tests {
             Box::new(StubDeviceTypeRepo { hit: Some(dt) }),
             Box::new(repo),
         );
-        hub.announce_device(
+        super::announce_device(
+            &mut hub,
             "0xCC".into(),
             "sensor".into(),
             Some("ACME".into()),
@@ -660,7 +670,8 @@ mod tests {
             Box::new(StubDeviceTypeRepo { hit: Some(dt) }),
             Box::new(repo),
         );
-        hub.announce_device(
+        super::announce_device(
+            &mut hub,
             "0xDD".into(),
             "sensor".into(),
             Some("ACME".into()),
@@ -691,7 +702,8 @@ mod tests {
                 created: Arc::clone(&created_sensors),
             }),
         );
-        hub.announce_device(
+        super::announce_device(
+            &mut hub,
             "0xAA".into(),
             "sensor".into(),
             Some("ACME".into()),
@@ -721,7 +733,8 @@ mod tests {
                 created: Arc::clone(&created_sensors),
             }),
         );
-        hub.announce_device(
+        super::announce_device(
+            &mut hub,
             "0xCC".into(),
             "sensor".into(),
             Some("ACME".into()),
@@ -755,9 +768,8 @@ mod tests {
             }),
         );
         // load_from_db populates state.device_types so the backfill lookup works
-        hub.load().await;
-        hub.announce_device("0xEE".into(), "sensor".into(), None, None)
-            .await;
+        crate::services::bootstrap_service::load(&mut hub).await;
+        super::announce_device(&mut hub, "0xEE".into(), "sensor".into(), None, None).await;
 
         let sensors = created_sensors.lock().unwrap();
         assert_eq!(sensors.len(), 2, "expected backfilled battery + temp");
@@ -780,7 +792,8 @@ mod tests {
                 created: Arc::clone(&created_sensors),
             }),
         );
-        hub.announce_device(
+        super::announce_device(
+            &mut hub,
             "0xAA".into(),
             "sensor".into(),
             Some("ACME".into()),
@@ -788,7 +801,8 @@ mod tests {
         )
         .await;
         // second call hits the quarantine guard and returns early
-        hub.announce_device(
+        super::announce_device(
+            &mut hub,
             "0xAA".into(),
             "sensor".into(),
             Some("ACME".into()),
@@ -818,7 +832,8 @@ mod tests {
                 created: Arc::clone(&created_sensors),
             }),
         );
-        hub.announce_device(
+        super::announce_device(
+            &mut hub,
             "0xAA".into(),
             "sensor".into(),
             Some("ACME".into()),
@@ -846,7 +861,8 @@ mod tests {
                 created: Arc::clone(&created_sensors),
             }),
         );
-        hub.announce_device(
+        super::announce_device(
+            &mut hub,
             "0xBB".into(),
             "unknown".into(),
             Some("UNKNOWN".into()),

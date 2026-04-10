@@ -6,14 +6,14 @@ use crate::models::device_type::SensorKey;
 use crate::models::metric::MetricId;
 use crate::models::sensor::{CreateSensor, Sensor, SensorId, UpdateSensor};
 
-pub(super) async fn get_for_device(
+pub async fn get_for_device(
     ctx: &ServiceContext,
     device_id: crate::models::device::DeviceId,
 ) -> DomainResult<Vec<Sensor>> {
-    ctx.sensor_repo.get_by_device(device_id).await
+    ctx.container.sensor_repo.get_by_device(device_id).await
 }
 
-pub(super) async fn create(
+pub async fn create(
     ctx: &mut ServiceContext,
     device_id: crate::models::device::DeviceId,
     key: String,
@@ -21,10 +21,10 @@ pub(super) async fn create(
     metric_id: MetricId,
     metadata_tags: Option<HashMap<String, String>>,
 ) -> DomainResult<Sensor> {
-    let device = ctx.device_repo.get_by_id(device_id).await?;
+    let device = ctx.container.device_repo.get_by_id(device_id).await?;
 
     let sensor_metadata = match metadata_tags {
-        Some(tags) => Some(ctx.metadata_repo.upsert(&tags).await?),
+        Some(tags) => Some(ctx.container.metadata_repo.upsert(&tags).await?),
         None => None,
     };
 
@@ -33,9 +33,10 @@ pub(super) async fn create(
     if let Some(meta) = &sensor_metadata {
         effective_tags.extend(meta.tags().clone());
     }
-    let effective_metadata = ctx.metadata_repo.upsert(&effective_tags).await?;
+    let effective_metadata = ctx.container.metadata_repo.upsert(&effective_tags).await?;
 
     let sensor = ctx
+        .container
         .sensor_repo
         .create(&CreateSensor {
             device_id,
@@ -54,11 +55,11 @@ pub(super) async fn create(
     Ok(sensor)
 }
 
-pub(super) async fn get(ctx: &ServiceContext, id: SensorId) -> DomainResult<Sensor> {
-    ctx.sensor_repo.get_by_id(id).await
+pub async fn get(ctx: &ServiceContext, id: SensorId) -> DomainResult<Sensor> {
+    ctx.container.sensor_repo.get_by_id(id).await
 }
 
-pub(super) async fn update(
+pub async fn update(
     ctx: &mut ServiceContext,
     id: SensorId,
     key: String,
@@ -66,11 +67,15 @@ pub(super) async fn update(
     metric_id: MetricId,
     metadata_tags: Option<HashMap<String, String>>,
 ) -> DomainResult<Sensor> {
-    let existing = ctx.sensor_repo.get_by_id(id).await?;
-    let device = ctx.device_repo.get_by_id(existing.device_id()).await?;
+    let existing = ctx.container.sensor_repo.get_by_id(id).await?;
+    let device = ctx
+        .container
+        .device_repo
+        .get_by_id(existing.device_id())
+        .await?;
 
     let sensor_metadata = match metadata_tags {
-        Some(tags) => Some(ctx.metadata_repo.upsert(&tags).await?),
+        Some(tags) => Some(ctx.container.metadata_repo.upsert(&tags).await?),
         None => None,
     };
 
@@ -78,9 +83,10 @@ pub(super) async fn update(
     if let Some(meta) = &sensor_metadata {
         effective_tags.extend(meta.tags().clone());
     }
-    let effective_metadata = ctx.metadata_repo.upsert(&effective_tags).await?;
+    let effective_metadata = ctx.container.metadata_repo.upsert(&effective_tags).await?;
 
     let updated = ctx
+        .container
         .sensor_repo
         .update(&UpdateSensor {
             id,
@@ -101,11 +107,15 @@ pub(super) async fn update(
     Ok(updated)
 }
 
-pub(super) async fn delete(ctx: &mut ServiceContext, id: SensorId) -> DomainResult<()> {
-    let sensor = ctx.sensor_repo.get_by_id(id).await?;
-    let device = ctx.device_repo.get_by_id(sensor.device_id()).await?;
+pub async fn delete(ctx: &mut ServiceContext, id: SensorId) -> DomainResult<()> {
+    let sensor = ctx.container.sensor_repo.get_by_id(id).await?;
+    let device = ctx
+        .container
+        .device_repo
+        .get_by_id(sensor.device_id())
+        .await?;
 
-    let rows = ctx.sensor_repo.delete(id).await?;
+    let rows = ctx.container.sensor_repo.delete(id).await?;
     if rows == 0 {
         return Err(DomainError::NotFound {
             entity: "Sensor",
@@ -120,6 +130,6 @@ pub(super) async fn delete(ctx: &mut ServiceContext, id: SensorId) -> DomainResu
     Ok(())
 }
 
-pub(super) async fn list(ctx: &ServiceContext) -> DomainResult<Vec<Sensor>> {
-    ctx.sensor_repo.get_all().await
+pub async fn list(ctx: &ServiceContext) -> DomainResult<Vec<Sensor>> {
+    ctx.container.sensor_repo.get_all().await
 }

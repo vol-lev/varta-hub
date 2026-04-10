@@ -51,6 +51,12 @@ pub struct UpdateDeviceRequest {
 
 #[derive(Debug, Serialize, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
+pub struct PatchDeviceRequest {
+    is_active: bool,
+}
+
+#[derive(Debug, Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
 pub struct CreateSensorRequest {
     key: String,
     sensor_name: Option<String>,
@@ -152,6 +158,34 @@ pub async fn update_device(
             req.device_address,
             req.is_active,
             req.metadata,
+        )
+        .await?;
+    Ok(Json(device_to_response(&device)))
+}
+
+#[utoipa::path(
+    patch,
+    path = "/api/v1/devices/{id}",
+    params(("id" = i64, Path, description = "Device id")),
+    request_body = PatchDeviceRequest,
+    responses((status = 200, body = DeviceResponse), (status = 404)),
+    tag = "devices"
+)]
+pub async fn patch_device(
+    Path(id): Path<i64>,
+    Extension(state): Extension<StateHandle>,
+    Json(req): Json<PatchDeviceRequest>,
+) -> Result<Json<DeviceResponse>, AppError> {
+    let id = DeviceId::new(id);
+    let current = state.get_device(id).await?;
+    let device = state
+        .update_device(
+            id,
+            current.name().to_string(),
+            current.device_type_id(),
+            current.device_address().map(str::to_string),
+            req.is_active,
+            current.metadata().tags().clone(),
         )
         .await?;
     Ok(Json(device_to_response(&device)))
@@ -286,7 +320,7 @@ pub async fn delete_sensor(
 pub fn router() -> OpenApiRouter<()> {
     OpenApiRouter::new()
         .routes(routes!(list_devices, create_device))
-        .routes(routes!(get_device, update_device, delete_device))
+    .routes(routes!(get_device, update_device, patch_device, delete_device))
         .routes(routes!(get_sensors_for_device, create_sensor))
         .routes(routes!(update_sensor, delete_sensor))
 }

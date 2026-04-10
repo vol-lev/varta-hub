@@ -2,7 +2,8 @@ mod config;
 mod device;
 mod device_type;
 
-use std::{borrow::Cow, time::Duration};
+use std::borrow::Cow;
+use std::time::Duration;
 
 use clap::Parser;
 use tracing::info;
@@ -11,7 +12,7 @@ use varta_mqtt::config::MqttConfig;
 #[derive(Parser)]
 #[command(
     name = "varta-sim",
-    about = "Zigbee device simulator — publishes MQTT telemetry"
+    about = "Zigbee device simulator - publishes MQTT telemetry"
 )]
 struct Cli {
     #[arg(short, long, default_value = "config.yaml")]
@@ -69,7 +70,8 @@ async fn main() {
         interval.tick().await;
         for dev in &mut devices {
             if let Some(payload) = device::tick(dev, &mut rng) {
-                let topic: Cow<'_, str> = Cow::Owned(format!("{}/{}", cfg.mqtt_topic_prefix, dev.name));
+                let topic: Cow<'_, str> =
+                    Cow::Owned(format!("{}/{}", cfg.mqtt_topic_prefix, dev.name));
                 client.publish(topic.clone(), &payload).await;
                 info!(topic = %topic, bytes = payload.len(), "published");
             }

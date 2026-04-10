@@ -307,7 +307,7 @@ impl StateHandle {
             .map_err(StateError::Domain)
     }
 
-    /// Fire-and-forget — drops silently if buffer is full.
+    /// Fire-and-forget - drops silently if buffer is full.
     pub fn announce_device(&self, device_address: String, friendly_name: String) {
         let _ = self.tx.try_send(Command::AnnounceDevice {
             device_address,
@@ -315,7 +315,7 @@ impl StateHandle {
         });
     }
 
-    /// Fire-and-forget on the hot path — drops silently if buffer is full.
+    /// Fire-and-forget on the hot path - drops silently if buffer is full.
     pub fn update_sensor_value(
         &self,
         device_name: String,

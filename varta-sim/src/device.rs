@@ -31,7 +31,7 @@ impl SimDevice {
     }
 }
 
-// Fields that never drift — battery %, setpoints
+// Fields that never drift - battery %, setpoints
 const STATIC_FIELDS: &[&str] = &[
     "battery",
     "current_heating_setpoint",

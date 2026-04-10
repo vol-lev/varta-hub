@@ -1,5 +1,6 @@
 use std::borrow::Cow;
-use std::sync::Arc;
+use std::collections::HashSet;
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use rumqttc::{AsyncClient, EventLoop, MqttOptions, QoS};
@@ -21,20 +22,18 @@ struct Subscription {
 
 pub struct MqttClient {
     client: AsyncClient,
-    subscribers: Arc<std::sync::Mutex<Vec<Subscription>>>,
+    subscribers: Arc<Mutex<Vec<Subscription>>>,
     event_loop_handle: tokio::task::JoinHandle<()>,
 }
 
 /// Connect to the MQTT broker and spawn the event loop in the background.
-/// The returned client is immediately usable for publish and subscribe.
 pub fn connect(config: &MqttConfig) -> MqttClient {
     let mut opts = MqttOptions::new(&config.client_id, &config.host, config.port);
     opts.set_keep_alive(Duration::from_secs(config.keep_alive_secs));
     opts.set_max_packet_size(2 * 1024 * 1024, 65536);
     let (client, event_loop) = AsyncClient::new(opts, 10);
 
-    let subscribers: Arc<std::sync::Mutex<Vec<Subscription>>> =
-        Arc::new(std::sync::Mutex::new(Vec::new()));
+    let subscribers: Arc<Mutex<Vec<Subscription>>> = Arc::new(std::sync::Mutex::new(Vec::new()));
     let handle = spawn_event_loop(event_loop, client.clone(), subscribers.clone());
 
     MqttClient {
@@ -47,7 +46,7 @@ pub fn connect(config: &MqttConfig) -> MqttClient {
 fn spawn_event_loop(
     mut event_loop: EventLoop,
     client: AsyncClient,
-    subscribers: Arc<std::sync::Mutex<Vec<Subscription>>>,
+    subscribers: Arc<Mutex<Vec<Subscription>>>,
 ) -> tokio::task::JoinHandle<()> {
     tokio::spawn(async move {
         loop {
@@ -91,7 +90,7 @@ fn spawn_event_loop(
                             body: payload.clone(),
                         };
                         if tx.send(msg).await.is_err() {
-                            // Receiver dropped — will be pruned on next message
+                            // Receiver dropped - will be pruned on next message
                         }
                     }
                 }
@@ -117,11 +116,7 @@ impl MqttClient {
     }
 
     /// Register a channel receiver for the given topic and send SUBSCRIBE to the broker.
-    pub async fn subscribe(
-        &self,
-        topic: Cow<'static, str>,
-        tx: mpsc::Sender<MqttMessage>,
-    ) {
+    pub async fn subscribe(&self, topic: Cow<'static, str>, tx: mpsc::Sender<MqttMessage>) {
         {
             let mut subs = self.subscribers.lock().unwrap();
             subs.push(Subscription {
@@ -145,12 +140,11 @@ impl MqttClient {
         }
     }
 
-    /// Graceful shutdown — unsubscribes all topics, drops all channels, aborts event loop.
+    /// Graceful shutdown - unsubscribes all topics, drops all channels, aborts event loop.
     pub async fn shutdown(self) {
         let topics: Vec<Cow<'static, str>> = {
             let mut subs = self.subscribers.lock().unwrap();
-            let unique: std::collections::HashSet<String> =
-                subs.iter().map(|s| s.topic.to_string()).collect();
+            let unique: HashSet<String> = subs.iter().map(|s| s.topic.to_string()).collect();
             subs.clear();
             unique.into_iter().map(Cow::Owned).collect()
         };

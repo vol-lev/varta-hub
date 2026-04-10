@@ -46,7 +46,7 @@ impl HubService {
         &self.state
     }
 
-    // ── Startup ──────────────────────────────────────────────────────────
+    // --- Startup ---
 
     pub async fn load_from_db(&mut self) {
         match self.device_type_repo.get_all().await {
@@ -90,7 +90,7 @@ impl HubService {
         }
     }
 
-    // ── Device Types ─────────────────────────────────────────────────────
+    // --- Device Types ---
 
     pub fn list_device_types(&self) -> Vec<DeviceType> {
         self.state.device_types.values().cloned().collect()
@@ -150,7 +150,7 @@ impl HubService {
         Ok(())
     }
 
-    // ── Devices ──────────────────────────────────────────────────────────
+    // --- Devices ---
 
     pub async fn list_devices(&self) -> DomainResult<Vec<Device>> {
         self.device_repo.get_all().await
@@ -311,7 +311,7 @@ impl HubService {
         Ok(())
     }
 
-    // ── Sensors ──────────────────────────────────────────────────────────
+    // --- Sensors ---
 
     pub async fn get_sensors_for_device(&self, device_id: DeviceId) -> DomainResult<Vec<Sensor>> {
         self.sensor_repo.get_by_device(device_id).await
@@ -455,7 +455,7 @@ impl HubService {
         Ok(())
     }
 
-    // ── MQTT hot path ────────────────────────────────────────────────────
+    // --- MQTT hot path ---
 
     pub async fn announce_device(&mut self, device_address: String, friendly_name: String) {
         if self.state.quarantine.contains_key(&device_address) {

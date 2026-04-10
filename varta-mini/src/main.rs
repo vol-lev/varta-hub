@@ -18,11 +18,10 @@ async fn main() {
     };
 
     tracing::info!(
-        "Connecting to MQTT broker {}:{}, as {}, keep_alive_secs={}",
-        config.host,
-        config.port,
-        config.client_id,
-        config.keep_alive_secs
+        host = %config.host,
+        port = config.port,
+        client_id = %config.client_id,
+        "connecting to MQTT broker"
     );
 
     let client = varta_mqtt::connect(&config);

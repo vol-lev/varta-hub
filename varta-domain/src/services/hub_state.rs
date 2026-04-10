@@ -8,12 +8,12 @@ use crate::models::snapshot::SystemInstant;
 /// In-memory hub state. All fields are populated on startup and mutated via HubService methods.
 pub struct HubState {
     pub(crate) device_types: HashMap<DeviceTypeId, DeviceType>,
-    /// device_name → aggregate
+    /// device_name -> aggregate
     pub(crate) devices: HashMap<String, DeviceAggregate>,
-    /// device_name → sensor_key → sensor_id  (fast-path index for MQTT hot path)
+    /// device_name -> sensor_key -> sensor_id  (fast-path index for MQTT hot path)
     pub(crate) sensor_lookup: HashMap<String, HashMap<SensorKey, SensorId>>,
     pub(crate) instant: SystemInstant,
-    /// device_address → DeviceId  (quarantined/unidentified devices)
+    /// device_address -> DeviceId  (quarantined/unidentified devices)
     pub(crate) quarantine: HashMap<String, DeviceId>,
 }
 
@@ -23,7 +23,7 @@ impl HubState {
             instant: SystemInstant::now(),
             device_types: HashMap::new(),
             devices: HashMap::new(),
-            sensor_lookup: HashMap::new(),            
+            sensor_lookup: HashMap::new(),
             quarantine: HashMap::new(),
         }
     }

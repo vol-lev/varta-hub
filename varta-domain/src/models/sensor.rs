@@ -10,7 +10,7 @@ use super::metric::MetricId;
 #[nutype(derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize))]
 pub struct SensorId(i64);
 
-/// Logical sensor — one metric on one device.
+/// Logical sensor - one metric on one device.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Sensor {

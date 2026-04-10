@@ -9,7 +9,7 @@ use super::sensor::{Sensor, SensorId};
 #[nutype(derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize))]
 pub struct DeviceId(i64);
 
-/// Physical hardware device — container for sensors.
+/// Physical hardware device - container for sensors.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Device {

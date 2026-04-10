@@ -2,7 +2,7 @@ use async_trait::async_trait;
 use chrono::{DateTime, Utc};
 use sqlx::SqlitePool;
 use varta_domain::error::DomainResult;
-use varta_domain::models::measurement::{CreateMeasurement, Measurement, MeasurementDetail};
+use varta_domain::models::measurement::{CreateMeasurement, Measurement, MeasurementDetail, TelemetryFilter};
 use varta_domain::models::sensor::SensorId;
 use varta_domain::ports::measurement_repository::MeasurementRepository;
 
@@ -118,15 +118,13 @@ impl MeasurementRepository for SqliteMeasurementRepo {
         rows.into_iter().map(MeasurementRow::into_domain).collect()
     }
 
-    async fn query_detail(
-        &self,
-        sensor_id: SensorId,
-        from: DateTime<Utc>,
-        to: DateTime<Utc>,
-    ) -> DomainResult<Vec<MeasurementDetail>> {
-        let sensor_id_val = sensor_id.into_inner();
-        let from_ts_val = from.timestamp();
-        let to_ts_val = to.timestamp();
+    async fn query_detail(&self, filter: &TelemetryFilter) -> DomainResult<Vec<MeasurementDetail>> {
+        let from_ts_val = filter.from.timestamp();
+        let to_ts_val = filter.to.timestamp();
+        let sensor_id_val: Option<i64> = filter.sensor_id.map(|id| id.into_inner());
+        let sensor_name_val: Option<String> = filter.sensor_name.clone();
+        let device_id_val: Option<i64> = filter.device_id.map(|id| id.into_inner());
+        let device_name_val: Option<String> = filter.device_name.clone();
         let rows = sqlx::query_as!(
             MeasurementDetailRow,
             r#"SELECT
@@ -134,17 +132,25 @@ impl MeasurementRepository for SqliteMeasurementRepo {
                 reading_ts AS "reading_ts!",
                 sensor_id AS "sensor_id!",
                 sensor_name,
+                device_id AS "device_id!",
                 device_name AS "device_name!",
                 metric_name AS "metric_name!",
                 unit_symbol,
                 tags_json,
                 val_int, val_bool, val_str, val_vec
              FROM telem_v_telemetry
-             WHERE sensor_id = $1 AND tick_ts BETWEEN $2 AND $3
+             WHERE tick_ts BETWEEN $1 AND $2
+               AND ($3 IS NULL OR sensor_id = $3)
+               AND ($4 IS NULL OR sensor_name = $4)
+               AND ($5 IS NULL OR device_id = $5)
+               AND ($6 IS NULL OR device_name = $6)
              ORDER BY tick_ts"#,
-            sensor_id_val,
             from_ts_val,
-            to_ts_val
+            to_ts_val,
+            sensor_id_val,
+            sensor_name_val,
+            device_id_val,
+            device_name_val,
         )
         .fetch_all(&self.pool)
         .await

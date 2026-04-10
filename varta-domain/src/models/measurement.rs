@@ -3,6 +3,7 @@ use std::collections::HashMap;
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 
+use super::device::DeviceId;
 use super::measurement_type::MeasurementTypeId;
 use super::metadata::Metadata;
 use super::sensor::SensorId;
@@ -76,6 +77,16 @@ pub struct MeasurementDetail {
     pub unit: Option<String>,
     pub tags: HashMap<String, String>,
     pub value: SensorValue,
+}
+
+#[derive(Debug, Clone)]
+pub struct TelemetryFilter {
+    pub from: DateTime<Utc>,
+    pub to: DateTime<Utc>,
+    pub device_id: Option<DeviceId>,
+    pub device_name: Option<String>,
+    pub sensor_id: Option<SensorId>,
+    pub sensor_name: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

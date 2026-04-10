@@ -2,10 +2,10 @@ pub mod device_types;
 pub mod devices;
 pub mod error;
 pub mod health;
-pub mod measurements;
 pub mod metrics;
 pub mod openapi;
 pub mod sensors;
+pub mod telemetry;
 pub mod units;
 
 use std::sync::Arc;
@@ -36,7 +36,7 @@ pub fn router(
         .merge(sensors::router())
         .merge(metrics::router())
         .merge(units::router())
-        .merge(measurements::router(measurement_repo));
+        .merge(telemetry::router(measurement_repo));
     app.split_for_parts()
 }
 

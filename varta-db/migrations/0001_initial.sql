@@ -151,6 +151,7 @@ SELECT
     tm.reading_ts,
     tm.sensor_id,
     cs.sensor_name,
+    cd.id AS device_id,
     cd.name AS device_name,
     cm.name AS metric_name,
     cu.symbol AS unit_symbol,

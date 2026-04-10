@@ -181,6 +181,8 @@ pub(crate) struct MeasurementDetailRow {
     pub reading_ts: i64,
     pub sensor_id: i64,
     pub sensor_name: Option<String>,
+    #[allow(dead_code)] // read positionally by sqlx query_as!, not used in into_domain
+    pub device_id: i64,
     pub device_name: String,
     pub metric_name: String,
     pub unit_symbol: Option<String>,

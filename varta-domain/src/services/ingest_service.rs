@@ -257,7 +257,7 @@ mod tests {
         CreateDeviceType, DeviceType, DeviceTypeId, DeviceTypeName, SensorDefinition,
         UpdateDeviceType,
     };
-    use crate::models::measurement::{CreateMeasurement, Measurement};
+    use crate::models::measurement::{CreateMeasurement, Measurement, TelemetryFilter};
     use crate::models::measurement_type::MeasurementTypeId;
     use crate::models::metadata::{MetaValueId, Metadata};
     use crate::models::metric::{Metric, MetricId, MetricName};
@@ -327,9 +327,7 @@ mod tests {
         }
         async fn query_detail(
             &self,
-            _: SensorId,
-            _: chrono::DateTime<chrono::Utc>,
-            _: chrono::DateTime<chrono::Utc>,
+            _: &TelemetryFilter,
         ) -> DomainResult<Vec<crate::models::measurement::MeasurementDetail>> {
             Ok(vec![])
         }

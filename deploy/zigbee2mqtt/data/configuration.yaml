@@ -1,0 +1,28 @@
+homeassistant:
+  enabled: false
+mqtt:
+  base_topic: zigbee2mqtt
+  server: mqtt://mosquitto:1883
+serial:
+  port: tcp://192.168.0.104:6638
+  adapter: ember
+  disable_led: false
+advanced:
+  transmit_power: 20
+  adapter_concurrent: 2
+frontend:
+  enabled: true
+  port: 8080
+version: 5
+devices:
+  '0xa4c13874b4af87a9':
+    friendly_name: co-kitchen
+    retain: false
+  '0xa4c13827fe7d61bc':
+    friendly_name: asparagus-setaceus-kitchen
+  '0xa4c13830439dffff':
+    friendly_name: sleeping-room-climate
+  '0xa4c138648a7d10d5':
+    friendly_name: water-leak-bath
+availability:
+  enabled: true

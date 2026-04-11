@@ -1,0 +1,32 @@
+[workspace]
+resolver = "3"
+members = [
+    "varta-domain",
+    "varta-mqtt",
+    "varta-db",
+    "varta-web",
+]
+
+[workspace.dependencies]
+anyhow = "1.0"
+async-trait = "0.1"
+chrono = { version = "0.4", features = ["serde"] }
+nutype = { version = "0.6.2", features = ["serde"] }
+parking_lot = "0.12"
+rumqttc = "0.24"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+smart-default = "0.7"
+sqlx = { version = "0.8", features = [
+    "sqlite",
+    "runtime-tokio-native-tls",
+    "migrate",
+    "macros",
+] }
+thiserror = "2.0"
+tokio = { version = "1", features = ["full"] }
+tokio-util = { version = "0.7", features = ["rt"] }
+tracing = "0.1"
+varta-db = { path = "varta-db" }
+varta-domain = { path = "varta-domain" }
+varta-mqtt = { path = "varta-mqtt" }

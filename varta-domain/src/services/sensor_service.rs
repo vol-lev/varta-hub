@@ -159,11 +159,16 @@ mod tests {
     use async_trait::async_trait;
 
     use crate::error::DomainResult;
-    use crate::models::device::{CreateDevice, Device, DeviceAddress, DeviceId, DeviceName, UpdateDevice};
-    use crate::models::device_type::{
-        CreateDeviceType, DeviceType, DeviceTypeId, DeviceTypeName, ModelId, UpdateDeviceType, Vendor,
+    use crate::models::device::{
+        CreateDevice, Device, DeviceAddress, DeviceId, DeviceName, UpdateDevice,
     };
-    use crate::models::measurement::{CreateMeasurement, Measurement, MeasurementDetail, TelemetryFilter};
+    use crate::models::device_type::{
+        CreateDeviceType, DeviceType, DeviceTypeId, DeviceTypeName, ModelId, UpdateDeviceType,
+        Vendor,
+    };
+    use crate::models::measurement::{
+        CreateMeasurement, Measurement, MeasurementDetail, TelemetryFilter,
+    };
     use crate::models::metadata::{MetaValueId, Metadata};
     use crate::models::metric::MetricId;
     use crate::models::sensor::{CreateSensor, Sensor, SensorId, UpdateSensor};
@@ -175,7 +180,10 @@ mod tests {
     use crate::services::{ServiceContainer, ServiceContext};
 
     fn tags(pairs: &[(&str, &str)]) -> HashMap<String, String> {
-        pairs.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect()
+        pairs
+            .iter()
+            .map(|(k, v)| (k.to_string(), v.to_string()))
+            .collect()
     }
 
     fn meta(id: i64, t: HashMap<String, String>) -> Metadata {
@@ -193,7 +201,10 @@ mod tests {
         )
     }
 
-    fn make_device_type_with_meta(id: i64, base_tags: Option<HashMap<String, String>>) -> DeviceType {
+    fn make_device_type_with_meta(
+        id: i64,
+        base_tags: Option<HashMap<String, String>>,
+    ) -> DeviceType {
         DeviceType::new(
             DeviceTypeId::new(id),
             Vendor::new("Acme".to_string()),
@@ -317,7 +328,11 @@ mod tests {
         async fn delete(&self, _: DeviceTypeId) -> DomainResult<u64> {
             unreachable!()
         }
-        async fn find_by_vendor_and_model(&self, _: &Vendor, _: &ModelId) -> DomainResult<Option<DeviceType>> {
+        async fn find_by_vendor_and_model(
+            &self,
+            _: &Vendor,
+            _: &ModelId,
+        ) -> DomainResult<Option<DeviceType>> {
             Ok(None)
         }
     }
@@ -357,7 +372,9 @@ mod tests {
         let mut ctx = ServiceContext::new(ServiceContainer::new(
             Box::new(StubDeviceTypeRepo),
             Box::new(FixedDeviceRepo { device }),
-            Box::new(CapturingSensorRepo { created: Arc::new(Mutex::new(vec![])) }),
+            Box::new(CapturingSensorRepo {
+                created: Arc::new(Mutex::new(vec![])),
+            }),
             Box::new(meta_repo),
             Box::new(StubMeasurementRepo),
         ));
@@ -410,7 +427,11 @@ mod tests {
         .unwrap();
 
         assert_eq!(
-            result.effective_metadata().tags().get("loc").map(String::as_str),
+            result
+                .effective_metadata()
+                .tags()
+                .get("loc")
+                .map(String::as_str),
             Some("sensor-val")
         );
     }
@@ -434,7 +455,11 @@ mod tests {
         .unwrap();
 
         assert_eq!(
-            result.effective_metadata().tags().get("env").map(String::as_str),
+            result
+                .effective_metadata()
+                .tags()
+                .get("env")
+                .map(String::as_str),
             Some("prod")
         );
     }
@@ -459,7 +484,10 @@ mod tests {
         .unwrap();
 
         let effective = result.effective_metadata().tags();
-        assert!(!effective.contains_key("env"), "type base should contribute nothing");
+        assert!(
+            !effective.contains_key("env"),
+            "type base should contribute nothing"
+        );
         assert_eq!(effective.get("zone").map(String::as_str), Some("kitchen"));
         assert_eq!(effective.get("channel").map(String::as_str), Some("temp"));
     }
@@ -483,7 +511,10 @@ mod tests {
         .unwrap();
 
         let effective = result.effective_metadata().tags();
-        assert!(!effective.contains_key("env"), "missing type should contribute nothing");
+        assert!(
+            !effective.contains_key("env"),
+            "missing type should contribute nothing"
+        );
         assert_eq!(effective.get("zone").map(String::as_str), Some("hall"));
         assert_eq!(effective.get("channel").map(String::as_str), Some("motion"));
     }

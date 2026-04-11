@@ -6,10 +6,11 @@ use tracing::{error, info, warn};
 use super::context::ServiceContext;
 use crate::models::AsWritable;
 use crate::models::device::{CreateDevice, DeviceAddress, DeviceId, DeviceName};
-use crate::models::device_type::{DeviceType, ModelId, SensorKey, Vendor};
+use crate::models::device_type::{DeviceType, ModelId, Vendor};
 use crate::models::measurement::CreateMeasurement;
 use crate::models::measurement_type::MeasurementTypeId;
 use crate::models::metadata::Metadata;
+use crate::models::pulse::PulseReading;
 use crate::models::snapshot::{SensorSnapshot, SystemInstant};
 use crate::models::value::SensorValue;
 
@@ -192,41 +193,59 @@ async fn provision_for_quarantine(
     }
 }
 
-pub async fn update_sensor_value(
-    ctx: &mut ServiceContext,
-    device_name: &DeviceName,
-    sensor_key: &SensorKey,
-    value: SensorValue,
-) {
-    let Some(key_map) = ctx.state.sensor_lookup.get(device_name) else {
-        warn!("UpdateSensorValue: unknown device '{device_name}'");
+pub async fn apply_pulse_tick(ctx: &mut ServiceContext, readings: Vec<PulseReading>) {
+    if readings.is_empty() {
         return;
-    };
-    let Some(&sensor_id) = key_map.get(sensor_key) else {
-        warn!(
-            "UpdateSensorValue: unknown sensor key '{}' on device '{device_name}'",
-            sensor_key.clone().into_inner()
-        );
-        return;
-    };
-    let now = Utc::now();
-    let snapshot = SensorSnapshot::new(sensor_id, value.clone(), now);
-    ctx.state.instant.update_reading(snapshot);
+    }
 
-    // Persist the reading - fire-and-forget, MQTT hot path must not stall.
-    if let Some(meta) = ctx.state.default_meta.clone() {
-        let measurement_type_id = measurement_type_for(&value);
-        let m = CreateMeasurement {
-            tick_ts: now,
-            reading_ts: now,
-            sensor_id,
-            metadata: meta,
-            measurement_type_id,
-            value,
+    let now = Utc::now();
+    let mut to_persist: Vec<CreateMeasurement> = Vec::with_capacity(readings.len());
+
+    for reading in readings {
+        let Some(key_map) = ctx.state.sensor_lookup.get(&reading.device_name) else {
+            warn!("PulseTick: unknown device '{}'", reading.device_name);
+            continue;
         };
-        if let Err(e) = ctx.container.measurement_repo.insert(&m).await {
-            error!("failed to persist measurement for sensor {sensor_id:?}: {e}");
+        let Some(&sensor_id) = key_map.get(&reading.sensor_key) else {
+            warn!(
+                "PulseTick: unknown sensor key '{}' on device '{}'",
+                reading.sensor_key.to_string(),
+                reading.device_name
+            );
+            continue;
+        };
+
+        let snapshot = SensorSnapshot::new(sensor_id, reading.value.clone(), reading.ts);
+        ctx.state.instant.update_reading(snapshot);
+
+        if let Some(ref meta) = ctx.state.default_meta {
+            let measurement_type_id = measurement_type_for(&reading.value);
+            to_persist.push(CreateMeasurement {
+                tick_ts: now,
+                reading_ts: reading.ts,
+                sensor_id,
+                metadata: meta.clone(),
+                measurement_type_id,
+                value: reading.value,
+            });
         }
+    }
+
+    if to_persist.is_empty() {
+        return;
+    }
+
+    // consider(pulse): quantize tick_ts to a fixed offset from some project epoch
+    if let Err(e) = ctx
+        .container
+        .measurement_repo
+        .insert_batch(&to_persist)
+        .await
+    {
+        error!(
+            "PulseTick: batch insert failed ({} rows): {e}",
+            to_persist.len()
+        );
     }
 }
 

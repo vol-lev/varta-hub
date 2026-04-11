@@ -1,10 +1,9 @@
 use std::borrow::Cow;
 use std::collections::HashSet;
 use std::sync::Arc;
-
-use parking_lot::Mutex;
 use std::time::Duration;
 
+use parking_lot::Mutex;
 use rumqttc::{AsyncClient, EventLoop, MqttOptions, QoS};
 use serde::de::DeserializeOwned;
 use tokio::sync::mpsc;
@@ -55,11 +54,8 @@ fn spawn_event_loop(
             match event_loop.poll().await {
                 Ok(rumqttc::Event::Incoming(rumqttc::Packet::ConnAck(_))) => {
                     info!("Connected to broker");
-                    let topics: Vec<Cow<'static, str>> = subscribers
-                        .lock()
-                        .iter()
-                        .map(|s| s.topic.clone())
-                        .collect();
+                    let topics: Vec<Cow<'static, str>> =
+                        subscribers.lock().iter().map(|s| s.topic.clone()).collect();
                     for topic in topics {
                         if let Err(e) = client.subscribe(topic.as_ref(), QoS::AtMostOnce).await {
                             error!("Failed to resubscribe to {topic}: {e}");

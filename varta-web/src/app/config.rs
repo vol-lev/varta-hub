@@ -25,6 +25,10 @@ fn default_snapshot_max_age_secs() -> u64 {
     300
 }
 
+fn default_pulse_hz() -> f64 {
+    0.1
+}
+
 #[derive(Debug, Clone, Deserialize)]
 pub struct ServerConfig {
     pub host: IpAddr,
@@ -57,11 +61,13 @@ pub struct LogConfig {
 #[derive(Debug, Clone, Deserialize)]
 pub struct AppConfig {
     pub server: ServerConfig,
-    pub db:     DbConfig,
-    pub mqtt:   MqttSettings,
-    pub log:    LogConfig,
+    pub db: DbConfig,
+    pub mqtt: MqttSettings,
+    pub log: LogConfig,
     #[serde(default = "default_snapshot_interval_secs")]
     pub snapshot_interval_secs: u64,
     #[serde(default = "default_snapshot_max_age_secs")]
     pub snapshot_max_age_secs: u64,
+    #[serde(default = "default_pulse_hz")]
+    pub pulse_hz: f64,
 }

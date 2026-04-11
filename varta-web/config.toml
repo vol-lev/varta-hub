@@ -17,3 +17,4 @@ app_name = "varta-web"
 
 snapshot_interval_secs = 30
 snapshot_max_age_secs  = 300
+pulse_hz               = 0.1

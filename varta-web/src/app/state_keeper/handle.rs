@@ -2,17 +2,16 @@ use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 use parking_lot::RwLock;
-
 use tokio::sync::{mpsc, oneshot};
 use varta_domain::error::DomainError;
 use varta_domain::models::device::{Device, DeviceAddress, DeviceAggregate, DeviceId, DeviceName};
 use varta_domain::models::device_type::{
-    CreateDeviceType, DeviceType, DeviceTypeId, ModelId, SensorKey, UpdateDeviceType, Vendor,
+    CreateDeviceType, DeviceType, DeviceTypeId, ModelId, UpdateDeviceType, Vendor,
 };
 use varta_domain::models::metric::MetricId;
+use varta_domain::models::pulse::PulseReading;
 use varta_domain::models::sensor::{Sensor, SensorId, SensorName};
 use varta_domain::models::snapshot::SystemInstant;
-use varta_domain::models::value::SensorValue;
 use varta_domain::ports::device_repository::DeviceRepository;
 use varta_domain::ports::device_type_repository::DeviceTypeRepository;
 use varta_domain::ports::measurement_repository::MeasurementRepository;
@@ -234,9 +233,7 @@ impl StateHandle {
         rx.await
             .map_err(|_| StateError::ChannelClosed)?
             .map_err(StateError::Domain)?;
-        self.active_devices
-            .write()
-            .remove(&old.name().to_string());
+        self.active_devices.write().remove(&old.name().to_string());
         Ok(())
     }
 
@@ -394,24 +391,16 @@ impl StateHandle {
         }
     }
 
-    /// Fire-and-forget on the hot path - drops silently if buffer is full.
-    pub fn update_sensor_value(
-        &self,
-        device_name: DeviceName,
-        sensor_key: SensorKey,
-        value: SensorValue,
-    ) {
-        if self
-            .tx
-            .try_send(Command::UpdateSensorValue {
-                device_name,
-                sensor_key,
-                value,
+    pub async fn apply_pulse_tick(&self, readings: Vec<PulseReading>) -> Result<(), StateError> {
+        let (tx, rx) = oneshot::channel();
+        self.tx
+            .send(Command::ApplyPulseTick {
+                readings,
+                reply: tx,
             })
-            .is_err()
-        {
-            tracing::warn!("state keeper channel full, command dropped");
-        }
+            .await
+            .map_err(|_| StateError::ChannelClosed)?;
+        rx.await.map_err(|_| StateError::ChannelClosed)
     }
 
     pub async fn restore_instant(&self, instant: SystemInstant) -> Result<(), StateError> {

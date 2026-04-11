@@ -4,12 +4,12 @@ use tokio::sync::oneshot;
 use varta_domain::error::DomainError;
 use varta_domain::models::device::{Device, DeviceAddress, DeviceAggregate, DeviceId, DeviceName};
 use varta_domain::models::device_type::{
-    CreateDeviceType, DeviceType, DeviceTypeId, ModelId, SensorKey, UpdateDeviceType, Vendor,
+    CreateDeviceType, DeviceType, DeviceTypeId, ModelId, UpdateDeviceType, Vendor,
 };
 use varta_domain::models::metric::MetricId;
+use varta_domain::models::pulse::PulseReading;
 use varta_domain::models::sensor::{Sensor, SensorId, SensorName};
 use varta_domain::models::snapshot::SystemInstant;
-use varta_domain::models::value::SensorValue;
 
 #[derive(Debug, thiserror::Error)]
 pub enum StateError {
@@ -118,10 +118,10 @@ pub enum Command {
         vendor: Option<Vendor>,
         model_id: Option<ModelId>,
     },
-    UpdateSensorValue {
-        device_name: DeviceName,
-        sensor_key: SensorKey,
-        value: SensorValue,
+    // shared with announces on the same mpsc channel
+    ApplyPulseTick {
+        readings: Vec<PulseReading>,
+        reply: oneshot::Sender<()>,
     },
     GetSnapshot {
         reply: oneshot::Sender<SystemInstant>,

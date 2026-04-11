@@ -46,7 +46,7 @@ impl SnapshotStore for SqliteSnapshotStore {
     }
 
     async fn save(&self, instant: &SystemInstant) -> DomainResult<u64> {
-        let tick_ts = instant.tick_ts().timestamp();
+        let tick_ts = instant.tick_ts().timestamp_millis();
         let data =
             serde_json::to_string(instant).map_err(|e| DomainError::Internal(Box::new(e)))?;
         let result = sqlx::query!(

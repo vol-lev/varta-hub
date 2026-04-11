@@ -227,7 +227,7 @@ pub(crate) struct SnapshotRow {
 }
 
 pub(crate) fn from_ts(ts: i64) -> DateTime<Utc> {
-    Utc.timestamp_opt(ts, 0)
+    Utc.timestamp_millis_opt(ts)
         .single()
         .unwrap_or(DateTime::UNIX_EPOCH)
 }

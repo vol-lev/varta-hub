@@ -25,8 +25,8 @@ impl SqliteMeasurementRepo {
 impl MeasurementRepository for SqliteMeasurementRepo {
     async fn insert(&self, input: &CreateMeasurement) -> DomainResult<u64> {
         let (val_int, val_bool, val_str, val_vec) = sensor_value_columns(&input.value);
-        let tick_ts = input.tick_ts.timestamp();
-        let reading_ts = input.reading_ts.timestamp();
+        let tick_ts = input.tick_ts.timestamp_millis();
+        let reading_ts = input.reading_ts.timestamp_millis();
         let sensor_id = input.sensor_id.into_inner();
         let meta_id = input.metadata.id().into_inner();
         let measurement_type_id: i64 = input.measurement_type_id.into();
@@ -60,8 +60,8 @@ impl MeasurementRepository for SqliteMeasurementRepo {
         let mut total = 0u64;
         for input in inputs {
             let (val_int, val_bool, val_str, val_vec) = sensor_value_columns(&input.value);
-            let tick_ts = input.tick_ts.timestamp();
-            let reading_ts = input.reading_ts.timestamp();
+            let tick_ts = input.tick_ts.timestamp_millis();
+            let reading_ts = input.reading_ts.timestamp_millis();
             let sensor_id = input.sensor_id.into_inner();
             let meta_id = input.metadata.id().into_inner();
             let measurement_type_id: i64 = input.measurement_type_id.into();
@@ -98,8 +98,8 @@ impl MeasurementRepository for SqliteMeasurementRepo {
         to: DateTime<Utc>,
     ) -> DomainResult<Vec<Measurement>> {
         let sensor_id_val = sensor_id.into_inner();
-        let from_ts_val = from.timestamp();
-        let to_ts_val = to.timestamp();
+        let from_ts_val = from.timestamp_millis();
+        let to_ts_val = to.timestamp_millis();
         let rows = sqlx::query_as!(
             MeasurementRow,
             r#"SELECT tm.tick_ts AS "tick_ts!", tm.reading_ts AS "reading_ts!", tm.sensor_id AS "sensor_id!",
@@ -121,8 +121,8 @@ impl MeasurementRepository for SqliteMeasurementRepo {
     }
 
     async fn query_detail(&self, filter: &TelemetryFilter) -> DomainResult<Vec<MeasurementDetail>> {
-        let from_ts_val = filter.from.timestamp();
-        let to_ts_val = filter.to.timestamp();
+        let from_ts_val = filter.from.timestamp_millis();
+        let to_ts_val = filter.to.timestamp_millis();
         let sensor_id_val: Option<i64> = filter.sensor_id.map(|id| id.into_inner());
         let sensor_name_val = filter.sensor_name.as_deref();
         let device_id_val: Option<i64> = filter.device_id.map(|id| id.into_inner());

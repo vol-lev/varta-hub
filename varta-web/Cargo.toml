@@ -5,26 +5,27 @@ edition = "2024"
 
 [dependencies]
 varta-domain = { workspace = true }
-varta-db     = { workspace = true }
-varta-mqtt   = { workspace = true }
-anyhow       = { workspace = true }
-async-trait  = { workspace = true }
-serde        = { workspace = true }
-serde_json   = { workspace = true }
-thiserror    = { workspace = true }
-tokio        = { workspace = true }
-tokio-util   = { workspace = true }
-tracing      = { workspace = true }
-axum                     = { version = "0.8", features = ["macros", "tracing"] }
-chrono                   = { version = "0.4", features = ["serde"] }
-clap                     = { version = "4.5", features = ["derive"] }
-config                   = { version = "0.15", features = ["toml", "json"] }
-tower-http               = { version = "0.6", features = ["trace", "request-id", "util"] }
-tracing-appender         = "0.2"
+varta-db = { workspace = true }
+varta-mqtt = { workspace = true }
+anyhow = { workspace = true }
+parking_lot = { workspace = true }
+async-trait = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+thiserror = { workspace = true }
+tokio = { workspace = true }
+tokio-util = { workspace = true }
+tracing = { workspace = true }
+axum = { version = "0.8", features = ["macros", "tracing"] }
+chrono = { version = "0.4", features = ["serde"] }
+clap = { version = "4.5", features = ["derive"] }
+config = { version = "0.15", features = ["toml", "json"] }
+tower-http = { version = "0.6", features = ["trace", "request-id", "util"] }
+tracing-appender = "0.2"
 tracing-bunyan-formatter = "0.3"
-tracing-log              = "0.2"
-tracing-subscriber       = { version = "0.3", features = ["env-filter", "fmt"] }
-utoipa                   = { version = "5.4", features = ["axum_extras"] }
-utoipa-axum              = "0.2"
-utoipa-swagger-ui        = { version = "9.0", features = ["axum"] }
-uuid                     = { version = "1", features = ["v4"] }
+tracing-log = "0.2"
+tracing-subscriber = { version = "0.3", features = ["env-filter", "fmt"] }
+utoipa = { version = "5.4", features = ["axum_extras"] }
+utoipa-axum = "0.2"
+utoipa-swagger-ui = { version = "9.0", features = ["axum"] }
+uuid = { version = "1", features = ["v4"] }

@@ -1,6 +1,8 @@
 use std::borrow::Cow;
 use std::collections::HashSet;
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
+
+use parking_lot::Mutex;
 use std::time::Duration;
 
 use rumqttc::{AsyncClient, EventLoop, MqttOptions, QoS};
@@ -33,7 +35,7 @@ pub fn connect(config: &MqttConfig) -> MqttClient {
     opts.set_max_packet_size(2 * 1024 * 1024, 65536);
     let (client, event_loop) = AsyncClient::new(opts, 10);
 
-    let subscribers: Arc<Mutex<Vec<Subscription>>> = Arc::new(std::sync::Mutex::new(Vec::new()));
+    let subscribers: Arc<Mutex<Vec<Subscription>>> = Arc::new(Mutex::new(Vec::new()));
     let handle = spawn_event_loop(event_loop, client.clone(), subscribers.clone());
 
     MqttClient {
@@ -55,7 +57,6 @@ fn spawn_event_loop(
                     info!("Connected to broker");
                     let topics: Vec<Cow<'static, str>> = subscribers
                         .lock()
-                        .unwrap()
                         .iter()
                         .map(|s| s.topic.clone())
                         .collect();
@@ -76,7 +77,7 @@ fn spawn_event_loop(
 
                     // Fan out to every live subscriber; the broker already filtered by our subscriptions.
                     let senders: Vec<mpsc::Sender<MqttMessage>> = {
-                        let mut subs = subscribers.lock().unwrap();
+                        let mut subs = subscribers.lock();
                         subs.retain(|s| !s.tx.is_closed());
                         subs.iter().map(|s| s.tx.clone()).collect()
                     };
@@ -116,7 +117,7 @@ impl MqttClient {
     /// Register a channel receiver for the given topic and send SUBSCRIBE to the broker.
     pub async fn subscribe(&self, topic: Cow<'static, str>, tx: mpsc::Sender<MqttMessage>) {
         {
-            let mut subs = self.subscribers.lock().unwrap();
+            let mut subs = self.subscribers.lock();
             subs.push(Subscription {
                 topic: topic.clone(),
                 tx,
@@ -130,7 +131,7 @@ impl MqttClient {
     /// Remove all subscriptions for `topic` and send UNSUBSCRIBE to the broker.
     pub async fn unsubscribe(&self, topic: Cow<'static, str>) {
         {
-            let mut subs = self.subscribers.lock().unwrap();
+            let mut subs = self.subscribers.lock();
             subs.retain(|s| s.topic != topic);
         }
         if let Err(e) = self.client.unsubscribe(topic.as_ref()).await {
@@ -141,7 +142,7 @@ impl MqttClient {
     /// Graceful shutdown - unsubscribes all topics, drops all channels, aborts event loop.
     pub async fn shutdown(self) {
         let topics: Vec<Cow<'static, str>> = {
-            let mut subs = self.subscribers.lock().unwrap();
+            let mut subs = self.subscribers.lock();
             let unique: HashSet<String> = subs.iter().map(|s| s.topic.to_string()).collect();
             subs.clear();
             unique.into_iter().map(Cow::Owned).collect()
@@ -182,7 +183,7 @@ impl Drop for MqttClient {
     fn drop(&mut self) {
         // Best-effort cleanup: drop all sender channels so listener tasks exit,
         // then abort the event loop.
-        self.subscribers.lock().unwrap().clear();
+        self.subscribers.lock().clear();
         self.event_loop_handle.abort();
     }
 }

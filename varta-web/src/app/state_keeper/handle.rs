@@ -1,5 +1,7 @@
 use std::collections::{HashMap, HashSet};
-use std::sync::{Arc, RwLock};
+use std::sync::Arc;
+
+use parking_lot::RwLock;
 
 use tokio::sync::{mpsc, oneshot};
 use varta_domain::error::DomainError;
@@ -62,7 +64,7 @@ impl StateHandle {
         repo: &dyn DeviceRepository,
     ) -> Result<(), DomainError> {
         let devices = repo.get_all().await?;
-        let mut set = self.active_devices.write().unwrap();
+        let mut set = self.active_devices.write();
         set.clear();
         for d in devices {
             if d.is_active() {
@@ -74,7 +76,7 @@ impl StateHandle {
 
     /// Sync check used on the telemetry hot path.
     pub fn is_active_device(&self, friendly_name: &str) -> bool {
-        self.active_devices.read().unwrap().contains(friendly_name)
+        self.active_devices.read().contains(friendly_name)
     }
 
     pub async fn register_device_type(
@@ -213,7 +215,7 @@ impl StateHandle {
             .map_err(|_| StateError::ChannelClosed)?
             .map_err(StateError::Domain)?;
         {
-            let mut set = self.active_devices.write().unwrap();
+            let mut set = self.active_devices.write();
             set.remove(&old.name().to_string());
             if device.is_active() {
                 set.insert(device.name().to_string());
@@ -234,7 +236,6 @@ impl StateHandle {
             .map_err(StateError::Domain)?;
         self.active_devices
             .write()
-            .unwrap()
             .remove(&old.name().to_string());
         Ok(())
     }
@@ -283,7 +284,6 @@ impl StateHandle {
         if device.is_active() {
             self.active_devices
                 .write()
-                .unwrap()
                 .insert(device.name().to_string());
         }
         Ok(device)
@@ -380,12 +380,18 @@ impl StateHandle {
         vendor: Option<Vendor>,
         model_id: Option<ModelId>,
     ) {
-        let _ = self.tx.try_send(Command::AnnounceDevice {
-            device_address,
-            friendly_name,
-            vendor,
-            model_id,
-        });
+        if self
+            .tx
+            .try_send(Command::AnnounceDevice {
+                device_address,
+                friendly_name,
+                vendor,
+                model_id,
+            })
+            .is_err()
+        {
+            tracing::warn!("state keeper channel full, command dropped");
+        }
     }
 
     /// Fire-and-forget on the hot path - drops silently if buffer is full.
@@ -395,11 +401,17 @@ impl StateHandle {
         sensor_key: SensorKey,
         value: SensorValue,
     ) {
-        let _ = self.tx.try_send(Command::UpdateSensorValue {
-            device_name,
-            sensor_key,
-            value,
-        });
+        if self
+            .tx
+            .try_send(Command::UpdateSensorValue {
+                device_name,
+                sensor_key,
+                value,
+            })
+            .is_err()
+        {
+            tracing::warn!("state keeper channel full, command dropped");
+        }
     }
 
     pub async fn get_snapshot(&self) -> Result<SystemInstant, StateError> {

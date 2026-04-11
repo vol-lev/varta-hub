@@ -3095,6 +3095,7 @@ dependencies = [
 name = "varta-mqtt"
 version = "0.1.0"
 dependencies = [
+ "parking_lot",
  "rumqttc",
  "serde",
  "serde_json",
@@ -3129,6 +3130,7 @@ dependencies = [
  "chrono",
  "clap",
  "config",
+ "parking_lot",
  "serde",
  "serde_json",
  "thiserror 2.0.18",

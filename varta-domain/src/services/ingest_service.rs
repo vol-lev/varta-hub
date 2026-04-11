@@ -37,9 +37,8 @@ pub async fn announce_device(
             if device.is_active() {
                 return;
             }
-            // If device has no type yet and we resolved one, update it now.
-            if device.device_type_id().is_none() {
-                if let Some(ref dt) = resolved_type {
+            match (device.device_type_id(), &resolved_type) {
+                (None, Some(dt)) => {
                     let mut writable = device.as_writable();
                     writable.device_type_id = Some(dt.id());
                     match ctx.container.device_repo.update(&writable).await {
@@ -64,19 +63,19 @@ pub async fn announce_device(
                         }
                     }
                 }
-            } else {
-                // already typed - backfill sensors if none exist yet
-                let type_id = device.device_type_id().unwrap();
-                if let Some(dt) = ctx.state.device_types.get(&type_id).cloned() {
-                    provision_for_quarantine(
-                        ctx,
-                        device.id(),
-                        &dt,
-                        device.metadata(),
-                        &device_address,
-                    )
-                    .await;
+                (Some(type_id), _) => {
+                    if let Some(dt) = ctx.state.device_types.get(&type_id).cloned() {
+                        provision_for_quarantine(
+                            ctx,
+                            device.id(),
+                            &dt,
+                            device.metadata(),
+                            &device_address,
+                        )
+                        .await;
+                    }
                 }
+                _ => {}
             }
             ctx.state.quarantine.insert(device_address, device.id());
         }

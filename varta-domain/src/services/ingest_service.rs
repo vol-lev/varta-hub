@@ -5,8 +5,8 @@ use tracing::{error, info, warn};
 
 use super::context::ServiceContext;
 use crate::models::AsWritable;
-use crate::models::device::{CreateDevice, DeviceId};
-use crate::models::device_type::{DeviceType, SensorKey};
+use crate::models::device::{CreateDevice, DeviceAddress, DeviceId, DeviceName};
+use crate::models::device_type::{DeviceType, ModelId, SensorKey, Vendor};
 use crate::models::measurement::CreateMeasurement;
 use crate::models::measurement_type::MeasurementTypeId;
 use crate::models::metadata::Metadata;
@@ -15,17 +15,17 @@ use crate::models::value::SensorValue;
 
 pub async fn announce_device(
     ctx: &mut ServiceContext,
-    device_address: String,
-    friendly_name: String,
-    vendor: Option<String>,
-    model_id: Option<String>,
+    device_address: DeviceAddress,
+    friendly_name: DeviceName,
+    vendor: Option<Vendor>,
+    model_id: Option<ModelId>,
 ) {
     if ctx.state.quarantine.contains_key(&device_address) {
         return;
     }
 
     // Try to resolve device type from vendor + model if both are present.
-    let resolved_type = resolve_device_type(ctx, vendor.as_deref(), model_id.as_deref()).await;
+    let resolved_type = resolve_device_type(ctx, vendor.as_ref(), model_id.as_ref()).await;
 
     match ctx
         .container
@@ -136,8 +136,8 @@ pub async fn announce_device(
 
 async fn resolve_device_type(
     ctx: &ServiceContext,
-    vendor: Option<&str>,
-    model_id: Option<&str>,
+    vendor: Option<&Vendor>,
+    model_id: Option<&ModelId>,
 ) -> Option<DeviceType> {
     let (vendor, model_id) = vendor.zip(model_id)?;
     match ctx
@@ -162,7 +162,7 @@ async fn provision_for_quarantine(
     device_id: DeviceId,
     device_type: &DeviceType,
     device_metadata: &Metadata,
-    device_address: &str,
+    device_address: &DeviceAddress,
 ) {
     if device_type.definition().is_empty() {
         return;
@@ -195,7 +195,7 @@ async fn provision_for_quarantine(
 
 pub async fn update_sensor_value(
     ctx: &mut ServiceContext,
-    device_name: &str,
+    device_name: &DeviceName,
     sensor_key: &SensorKey,
     value: SensorValue,
 ) {
@@ -252,10 +252,12 @@ mod tests {
     use async_trait::async_trait;
 
     use crate::error::{DomainError, DomainResult};
-    use crate::models::device::{CreateDevice, Device, DeviceId, UpdateDevice};
+    use crate::models::device::{
+        CreateDevice, Device, DeviceAddress, DeviceId, DeviceName, UpdateDevice,
+    };
     use crate::models::device_type::{
-        CreateDeviceType, DeviceType, DeviceTypeId, DeviceTypeName, SensorDefinition,
-        UpdateDeviceType,
+        CreateDeviceType, DeviceType, DeviceTypeId, DeviceTypeName, ModelId, SensorDefinition,
+        UpdateDeviceType, Vendor,
     };
     use crate::models::measurement::{CreateMeasurement, Measurement, TelemetryFilter};
     use crate::models::measurement_type::MeasurementTypeId;
@@ -276,20 +278,20 @@ mod tests {
     fn make_device_type(id: i64, vendor: &str, model: &str) -> DeviceType {
         DeviceType::new(
             DeviceTypeId::new(id),
-            vendor.to_string(),
+            Vendor::new(vendor.to_string()),
             DeviceTypeName::new("Test Type".to_string()),
             vec![],
             None,
-            Some(model.to_string()),
+            Some(ModelId::new(model.to_string())),
         )
     }
 
     fn make_inactive_device(id: i64, addr: &str, type_id: Option<i64>) -> Device {
         Device::new(
             DeviceId::new(id),
-            "test".to_string(),
+            DeviceName::new("test".to_string()),
             type_id.map(DeviceTypeId::new),
-            Some(addr.to_string()),
+            Some(DeviceAddress::new(addr.to_string())),
             false,
             empty_meta(),
         )
@@ -383,8 +385,8 @@ mod tests {
         }
         async fn find_by_vendor_and_model(
             &self,
-            _: &str,
-            _: &str,
+            _: &Vendor,
+            _: &ModelId,
         ) -> DomainResult<Option<DeviceType>> {
             Ok(self.hit.clone())
         }
@@ -404,7 +406,7 @@ mod tests {
         async fn get_by_id(&self, _: DeviceId) -> DomainResult<Device> {
             unreachable!()
         }
-        async fn get_by_device_address(&self, _: &str) -> DomainResult<Option<Device>> {
+        async fn get_by_device_address(&self, _: &DeviceAddress) -> DomainResult<Option<Device>> {
             Ok(self.preset.clone())
         }
         async fn create(&self, input: &CreateDevice) -> DomainResult<Device> {
@@ -484,11 +486,11 @@ mod tests {
     fn make_typed_device_type(id: i64) -> DeviceType {
         DeviceType::new(
             DeviceTypeId::new(id),
-            "ACME".to_string(),
+            Vendor::new("ACME".to_string()),
             DeviceTypeName::new("Typed".to_string()),
             vec![make_sensor_def("battery"), make_sensor_def("temp")],
             None,
-            Some("model-typed".to_string()),
+            Some(ModelId::new("model-typed".to_string())),
         )
     }
 
@@ -569,8 +571,8 @@ mod tests {
         }
         async fn find_by_vendor_and_model(
             &self,
-            _: &str,
-            _: &str,
+            _: &Vendor,
+            _: &ModelId,
         ) -> DomainResult<Option<DeviceType>> {
             Ok(self.hit.clone())
         }

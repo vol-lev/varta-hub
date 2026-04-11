@@ -2,7 +2,9 @@ use async_trait::async_trait;
 use chrono::{DateTime, Utc};
 
 use crate::error::DomainResult;
-use crate::models::measurement::{CreateMeasurement, Measurement, MeasurementDetail, TelemetryFilter};
+use crate::models::measurement::{
+    CreateMeasurement, Measurement, MeasurementDetail, TelemetryFilter,
+};
 use crate::models::sensor::SensorId;
 
 #[async_trait]

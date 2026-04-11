@@ -7,8 +7,22 @@ use super::device_type::SensorKey;
 use super::metadata::Metadata;
 use super::metric::MetricId;
 
-#[nutype(derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize))]
+#[nutype(derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, From))]
 pub struct SensorId(i64);
+
+#[nutype(derive(
+    Debug,
+    Clone,
+    PartialEq,
+    Eq,
+    Hash,
+    Serialize,
+    Deserialize,
+    From,
+    AsRef,
+    Deref
+))]
+pub struct SensorName(String);
 
 /// Logical sensor - one metric on one device.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -17,7 +31,7 @@ pub struct Sensor {
     id: SensorId,
     device_id: DeviceId,
     key: SensorKey,
-    sensor_name: Option<String>,
+    sensor_name: Option<SensorName>,
     metric_id: MetricId,
     metadata: Option<Metadata>,
     effective_metadata: Metadata,
@@ -28,7 +42,7 @@ impl Sensor {
         id: SensorId,
         device_id: DeviceId,
         key: SensorKey,
-        sensor_name: Option<String>,
+        sensor_name: Option<SensorName>,
         metric_id: MetricId,
         metadata: Option<Metadata>,
         effective_metadata: Metadata,
@@ -56,8 +70,8 @@ impl Sensor {
         &self.key
     }
 
-    pub fn sensor_name(&self) -> Option<&str> {
-        self.sensor_name.as_deref()
+    pub fn sensor_name(&self) -> Option<&SensorName> {
+        self.sensor_name.as_ref()
     }
 
     pub fn metric_id(&self) -> MetricId {
@@ -78,7 +92,7 @@ impl Sensor {
 pub struct CreateSensor {
     pub device_id: DeviceId,
     pub key: SensorKey,
-    pub sensor_name: Option<String>,
+    pub sensor_name: Option<SensorName>,
     pub metric_id: MetricId,
     pub metadata: Option<Metadata>,
     pub effective_metadata: Metadata,
@@ -90,7 +104,7 @@ pub struct UpdateSensor {
     pub id: SensorId,
     pub device_id: DeviceId,
     pub key: SensorKey,
-    pub sensor_name: Option<String>,
+    pub sensor_name: Option<SensorName>,
     pub metric_id: MetricId,
     pub metadata: Option<Metadata>,
     pub effective_metadata: Metadata,

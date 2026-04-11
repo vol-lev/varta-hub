@@ -1,7 +1,8 @@
 use std::borrow::Cow;
 
 use tokio_util::sync::CancellationToken;
-use varta_mqtt::MqttClient;
+use varta_domain::models::device::DeviceName;
+use varta_mqtt::{MqttClient, zigbee};
 
 use crate::app::state_keeper::StateHandle;
 
@@ -40,7 +41,7 @@ pub async fn start(
                     };
 
                     if let Some((_, readings)) =
-                        varta_mqtt::bridge::parse_mqtt_message(topic, payload, &prefix)
+                        zigbee::bridge::parse_mqtt_message(topic, payload, &prefix)
                     {
                         for (key, value) in readings {
                             state.update_sensor_value(device_name.clone(), key, value);
@@ -52,16 +53,12 @@ pub async fn start(
     });
 }
 
-// Returns Some(device_name) only when topic is {prefix}/{friendly_name}
-// and that friendly_name belongs to an active device.
-fn active_device_from_topic(topic: &str, prefix: &str, state: &StateHandle) -> Option<String> {
-    let prefix_with_slash = format!("{prefix}/");
-    let name = topic.strip_prefix(&prefix_with_slash)?;
-    if name.is_empty() || name.contains('/') {
+/// Returns Some(device_name) only when topic is {prefix}/{friendly_name}
+/// and that friendly_name belongs to an active device.
+fn active_device_from_topic(topic: &str, prefix: &str, state: &StateHandle) -> Option<DeviceName> {
+    let name = zigbee::topics::topic_to_friendly_name(topic, prefix)?;
+    if !state.is_active_device(&name) {
         return None;
     }
-    if !state.is_active_device(name) {
-        return None;
-    }
-    Some(name.to_string())
+    Some(DeviceName::from(name))
 }

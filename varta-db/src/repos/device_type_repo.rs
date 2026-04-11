@@ -2,8 +2,9 @@ use async_trait::async_trait;
 use sqlx::SqlitePool;
 use varta_domain::error::{DomainError, DomainResult};
 use varta_domain::models::device_type::{
-    CreateDeviceType, DeviceType, DeviceTypeId, UpdateDeviceType,
+    CreateDeviceType, DeviceType, DeviceTypeId, ModelId, UpdateDeviceType, Vendor,
 };
+use varta_domain::models::metadata::{MetaValueId, Metadata};
 use varta_domain::ports::device_type_repository::DeviceTypeRepository;
 
 use crate::db_rows::DeviceTypeRow;
@@ -57,7 +58,7 @@ impl DeviceTypeRepository for SqliteDeviceTypeRepo {
     }
 
     async fn create(&self, input: &CreateDeviceType) -> DomainResult<DeviceType> {
-        let vendor = &input.vendor;
+        let vendor = input.vendor.as_ref();
         let name = input.name.clone().into_inner();
         let definition = if input.definition.is_empty() {
             None
@@ -86,7 +87,7 @@ impl DeviceTypeRepository for SqliteDeviceTypeRepo {
 
     async fn update(&self, input: &UpdateDeviceType) -> DomainResult<DeviceType> {
         let id_val = input.id.into_inner();
-        let vendor = &input.vendor;
+        let vendor = input.vendor.as_ref();
         let name = input.name.clone().into_inner();
         let definition = if input.definition.is_empty() {
             None
@@ -96,7 +97,11 @@ impl DeviceTypeRepository for SqliteDeviceTypeRepo {
                     .map_err(|e| DomainError::Internal(Box::new(e)))?,
             )
         };
-        let meta_id = input.base_metadata.as_ref().map(|m| m.id().into_inner());
+        let meta_id = input
+            .base_metadata
+            .as_ref()
+            .map(Metadata::id)
+            .map(MetaValueId::into_inner);
         let model_id = input.model_id.as_deref();
         sqlx::query!(
             "UPDATE cfg_device_types SET vendor = $1, name = $2, definition = $3, base_metavalue_id = $4, model_id = $5 WHERE id = $6",
@@ -124,9 +129,11 @@ impl DeviceTypeRepository for SqliteDeviceTypeRepo {
 
     async fn find_by_vendor_and_model(
         &self,
-        vendor: &str,
-        model_id: &str,
+        vendor: &Vendor,
+        model_id: &ModelId,
     ) -> DomainResult<Option<DeviceType>> {
+        let vendor = vendor.as_ref();
+        let model_id = model_id.as_ref();
         sqlx::query_as!(
             DeviceTypeRow,
             r#"SELECT dt.id AS "id!", dt.vendor AS "vendor!", dt.name AS "name!", dt.definition, dt.model_id,

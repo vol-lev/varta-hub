@@ -2,12 +2,12 @@ use std::collections::HashMap;
 
 use tokio::sync::oneshot;
 use varta_domain::error::DomainError;
-use varta_domain::models::device::{Device, DeviceAggregate, DeviceId};
+use varta_domain::models::device::{Device, DeviceAddress, DeviceAggregate, DeviceId, DeviceName};
 use varta_domain::models::device_type::{
-    CreateDeviceType, DeviceType, DeviceTypeId, SensorKey, UpdateDeviceType,
+    CreateDeviceType, DeviceType, DeviceTypeId, ModelId, SensorKey, UpdateDeviceType, Vendor,
 };
 use varta_domain::models::metric::MetricId;
-use varta_domain::models::sensor::{Sensor, SensorId};
+use varta_domain::models::sensor::{Sensor, SensorId, SensorName};
 use varta_domain::models::snapshot::SystemInstant;
 use varta_domain::models::value::SensorValue;
 
@@ -51,13 +51,13 @@ pub enum Command {
     },
     RegisterDevice {
         device_type_id: DeviceTypeId,
-        device_name: String,
+        device_name: DeviceName,
         metadata_tags: HashMap<String, String>,
         reply: oneshot::Sender<Result<DeviceAggregate, DomainError>>,
     },
     UpdateDevice {
         id: DeviceId,
-        name: String,
+        name: DeviceName,
         device_type_id: Option<DeviceTypeId>,
         device_address: Option<String>,
         is_active: bool,
@@ -74,7 +74,7 @@ pub enum Command {
     },
 
     CreateDevice {
-        name: String,
+        name: DeviceName,
         device_type_id: Option<DeviceTypeId>,
         device_address: Option<String>,
         is_active: bool,
@@ -86,7 +86,7 @@ pub enum Command {
     CreateSensor {
         device_id: DeviceId,
         key: String,
-        sensor_name: Option<String>,
+        sensor_name: Option<SensorName>,
         metric_id: MetricId,
         metadata_tags: Option<HashMap<String, String>>,
         reply: oneshot::Sender<Result<Sensor, DomainError>>,
@@ -98,7 +98,7 @@ pub enum Command {
     UpdateSensor {
         id: SensorId,
         key: String,
-        sensor_name: Option<String>,
+        sensor_name: Option<SensorName>,
         metric_id: MetricId,
         metadata_tags: Option<HashMap<String, String>>,
         reply: oneshot::Sender<Result<Sensor, DomainError>>,
@@ -113,13 +113,13 @@ pub enum Command {
 
     // Existing async ingest commands
     AnnounceDevice {
-        device_address: String,
-        friendly_name: String,
-        vendor: Option<String>,
-        model_id: Option<String>,
+        device_address: DeviceAddress,
+        friendly_name: DeviceName,
+        vendor: Option<Vendor>,
+        model_id: Option<ModelId>,
     },
     UpdateSensorValue {
-        device_name: String,
+        device_name: DeviceName,
         sensor_key: SensorKey,
         value: SensorValue,
     },

@@ -90,7 +90,7 @@ fn device_to_response(device: &Device) -> DeviceResponse {
         id: device.id().into_inner(),
         name: device.name().to_string(),
         device_type_id: device.device_type_id().map(|id| id.into_inner()),
-        device_address: device.device_address().map(str::to_string),
+        device_address: device.device_address().map(|a| a.to_string()),
         is_active: device.is_active(),
         metadata: device.metadata().tags().clone(),
     }
@@ -101,7 +101,7 @@ fn sensor_to_response(sensor: &Sensor) -> SensorResponse {
         id: sensor.id().into_inner(),
         device_id: sensor.device_id().into_inner(),
         key: sensor.key().clone().into_inner(),
-        sensor_name: sensor.sensor_name().map(str::to_string),
+        sensor_name: sensor.sensor_name().map(|n| n.to_string()),
         metric_id: sensor.metric_id().into_inner(),
         metadata: sensor.metadata().map(|m| m.tags().clone()),
         effective_metadata: sensor.effective_metadata().tags().clone(),
@@ -183,7 +183,7 @@ pub async fn patch_device(
             id,
             current.name().to_string(),
             current.device_type_id(),
-            current.device_address().map(str::to_string),
+            current.device_address().map(|a| a.to_string()),
             req.is_active,
             current.metadata().tags().clone(),
         )
@@ -237,7 +237,7 @@ pub async fn create_device(
     let device = state
         .create_device(
             req.name,
-            req.device_type_id.map(DeviceTypeId::new),
+            req.device_type_id.map(DeviceTypeId::from),
             req.device_address,
             req.is_active,
             req.metadata,

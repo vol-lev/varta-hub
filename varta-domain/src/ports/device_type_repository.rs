@@ -1,7 +1,9 @@
 use async_trait::async_trait;
 
 use crate::error::DomainResult;
-use crate::models::device_type::{CreateDeviceType, DeviceType, DeviceTypeId, UpdateDeviceType};
+use crate::models::device_type::{
+    CreateDeviceType, DeviceType, DeviceTypeId, ModelId, UpdateDeviceType, Vendor,
+};
 
 #[async_trait]
 pub trait DeviceTypeRepository: Send + Sync {
@@ -12,7 +14,7 @@ pub trait DeviceTypeRepository: Send + Sync {
     async fn delete(&self, id: DeviceTypeId) -> DomainResult<u64>;
     async fn find_by_vendor_and_model(
         &self,
-        vendor: &str,
-        model_id: &str,
+        vendor: &Vendor,
+        model_id: &ModelId,
     ) -> DomainResult<Option<DeviceType>>;
 }

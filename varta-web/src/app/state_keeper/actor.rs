@@ -1,9 +1,9 @@
 use tokio::sync::mpsc;
 use tracing::info;
-use varta_domain::services::{
+use varta_domain::{models::device::DeviceAddress, services::{
     ServiceContext, bootstrap_service, device_service, device_type_service, ingest_service,
     sensor_service,
-};
+}};
 
 use super::messages::Command;
 
@@ -104,13 +104,13 @@ impl StateKeeper {
                 is_active,
                 metadata_tags,
                 reply,
-            } => {
+            } => {                
                 let _ = reply.send(
                     device_service::create(
                         &mut self.ctx,
                         name,
                         device_type_id,
-                        device_address,
+                        device_address.map(DeviceAddress::from),
                         is_active,
                         metadata_tags,
                     )
@@ -169,7 +169,7 @@ impl StateKeeper {
                 let _ = reply.send(sensor_service::list(&self.ctx).await);
             }
 
-            // MQTT hot path
+            // MQTT
             Command::AnnounceDevice {
                 device_address,
                 friendly_name,

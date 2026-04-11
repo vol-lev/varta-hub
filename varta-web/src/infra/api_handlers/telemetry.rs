@@ -9,9 +9,9 @@ use serde_json::Value;
 use utoipa::ToSchema;
 use utoipa_axum::router::OpenApiRouter;
 use utoipa_axum::routes;
-use varta_domain::models::device::DeviceId;
+use varta_domain::models::device::{DeviceId, DeviceName};
 use varta_domain::models::measurement::{MeasurementDetail, TelemetryFilter};
-use varta_domain::models::sensor::SensorId;
+use varta_domain::models::sensor::{SensorId, SensorName};
 use varta_domain::ports::measurement_repository::MeasurementRepository;
 
 use crate::app::error::AppError;
@@ -38,8 +38,8 @@ impl From<MeasurementDetail> for MeasurementDto {
             ts: d.tick_ts.to_rfc3339(),
             reading_ts: d.reading_ts.to_rfc3339(),
             value,
-            sensor_name: d.sensor_name,
-            device_name: d.device_name,
+            sensor_name: d.sensor_name.map(|n| n.into_inner()),
+            device_name: d.device_name.into_inner(),
             metric: d.metric,
             unit: d.unit,
             tags: d.tags,
@@ -80,10 +80,10 @@ pub async fn get_telemetry(
     let filter = TelemetryFilter {
         from,
         to,
-        device_id: q.device_id.map(DeviceId::new),
-        device_name: q.device_name,
-        sensor_id: q.sensor_id.map(SensorId::new),
-        sensor_name: q.sensor_name,
+        device_id: q.device_id.map(DeviceId::from),
+        device_name: q.device_name.map(DeviceName::from),
+        sensor_id: q.sensor_id.map(SensorId::from),
+        sensor_name: q.sensor_name.map(SensorName::from),
     };
     let rows = repo.query_detail(&filter).await.map_err(AppError::Domain)?;
     Ok(Json(rows.into_iter().map(MeasurementDto::from).collect()))

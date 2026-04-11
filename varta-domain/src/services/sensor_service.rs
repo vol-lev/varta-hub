@@ -4,7 +4,7 @@ use super::context::ServiceContext;
 use crate::error::{DomainError, DomainResult};
 use crate::models::device_type::SensorKey;
 use crate::models::metric::MetricId;
-use crate::models::sensor::{CreateSensor, Sensor, SensorId, UpdateSensor};
+use crate::models::sensor::{CreateSensor, Sensor, SensorId, SensorName, UpdateSensor};
 
 pub async fn get_for_device(
     ctx: &ServiceContext,
@@ -17,7 +17,7 @@ pub async fn create(
     ctx: &mut ServiceContext,
     device_id: crate::models::device::DeviceId,
     key: String,
-    sensor_name: Option<String>,
+    sensor_name: Option<SensorName>,
     metric_id: MetricId,
     metadata_tags: Option<HashMap<String, String>>,
 ) -> DomainResult<Sensor> {
@@ -63,7 +63,7 @@ pub async fn update(
     ctx: &mut ServiceContext,
     id: SensorId,
     key: String,
-    sensor_name: Option<String>,
+    sensor_name: Option<SensorName>,
     metric_id: MetricId,
     metadata_tags: Option<HashMap<String, String>>,
 ) -> DomainResult<Sensor> {

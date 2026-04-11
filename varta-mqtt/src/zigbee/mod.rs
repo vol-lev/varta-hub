@@ -2,6 +2,7 @@ mod definition;
 mod device;
 mod endpoint;
 mod expose;
+pub mod bridge;
 pub mod topics;
 
 pub use definition::DeviceDefinition;

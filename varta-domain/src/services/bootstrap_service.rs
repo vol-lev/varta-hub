@@ -28,13 +28,13 @@ pub async fn load(ctx: &mut ServiceContext) {
             for device in devices {
                 if !device.is_active() {
                     if let Some(addr) = device.device_address() {
-                        ctx.state.quarantine.insert(addr.to_string(), device.id());
+                        ctx.state.quarantine.insert(addr.clone(), device.id());
                     }
                     continue;
                 }
 
                 let device_id = device.id();
-                let name = device.name().to_string();
+                let name = device.name().clone();
 
                 match ctx.container.sensor_repo.get_by_device(device_id).await {
                     Ok(sensors) => {

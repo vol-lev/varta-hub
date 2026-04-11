@@ -10,8 +10,8 @@ use utoipa::ToSchema;
 use utoipa_axum::router::OpenApiRouter;
 use utoipa_axum::routes;
 use varta_domain::models::device_type::{
-    CreateDeviceType, DeviceType, DeviceTypeId, DeviceTypeName, SensorDefinition, SensorKey,
-    UpdateDeviceType,
+    CreateDeviceType, DeviceType, DeviceTypeId, DeviceTypeName, ModelId, SensorDefinition,
+    SensorKey, UpdateDeviceType, Vendor,
 };
 use varta_domain::models::metric::MetricId;
 use varta_domain::ports::metadata_repository::MetadataRepository;
@@ -79,7 +79,7 @@ fn to_response(device_type: &DeviceType) -> DeviceTypeResponse {
         name: device_type.name().clone().into_inner(),
         definition,
         base_metadata: device_type.base_metadata().map(|m| m.tags().clone()),
-        model_id: device_type.model_id().map(str::to_string),
+        model_id: device_type.model_id().map(|m| m.clone().into_inner()),
     }
 }
 
@@ -148,11 +148,11 @@ pub async fn create_device_type(
 
     let created = state
         .register_device_type(CreateDeviceType {
-            vendor: req.vendor,
+            vendor: Vendor::new(req.vendor),
             name: DeviceTypeName::new(req.name),
             definition,
             base_metadata,
-            model_id: req.model_id,
+            model_id: req.model_id.map(ModelId::new),
         })
         .await?;
 
@@ -183,11 +183,11 @@ pub async fn update_device_type(
     let updated = state
         .update_device_type(UpdateDeviceType {
             id: DeviceTypeId::new(id),
-            vendor: req.vendor,
+            vendor: Vendor::new(req.vendor),
             name: DeviceTypeName::new(req.name),
             definition,
             base_metadata,
-            model_id: req.model_id,
+            model_id: req.model_id.map(ModelId::new),
         })
         .await?;
 

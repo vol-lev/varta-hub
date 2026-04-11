@@ -2,7 +2,9 @@ use async_trait::async_trait;
 use chrono::{DateTime, Utc};
 use sqlx::SqlitePool;
 use varta_domain::error::DomainResult;
-use varta_domain::models::measurement::{CreateMeasurement, Measurement, MeasurementDetail, TelemetryFilter};
+use varta_domain::models::measurement::{
+    CreateMeasurement, Measurement, MeasurementDetail, TelemetryFilter,
+};
 use varta_domain::models::sensor::SensorId;
 use varta_domain::ports::measurement_repository::MeasurementRepository;
 
@@ -122,9 +124,9 @@ impl MeasurementRepository for SqliteMeasurementRepo {
         let from_ts_val = filter.from.timestamp();
         let to_ts_val = filter.to.timestamp();
         let sensor_id_val: Option<i64> = filter.sensor_id.map(|id| id.into_inner());
-        let sensor_name_val: Option<String> = filter.sensor_name.clone();
+        let sensor_name_val = filter.sensor_name.as_deref();
         let device_id_val: Option<i64> = filter.device_id.map(|id| id.into_inner());
-        let device_name_val: Option<String> = filter.device_name.clone();
+        let device_name_val = filter.device_name.as_deref();
         let rows = sqlx::query_as!(
             MeasurementDetailRow,
             r#"SELECT

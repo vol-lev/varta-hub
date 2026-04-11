@@ -2,15 +2,15 @@ use std::collections::HashMap;
 
 use chrono::{DateTime, TimeZone, Utc};
 use varta_domain::error::{DomainError, DomainResult};
-use varta_domain::models::device::{Device, DeviceId};
+use varta_domain::models::device::{Device, DeviceAddress, DeviceId, DeviceName};
 use varta_domain::models::device_type::{
-    DeviceType, DeviceTypeId, DeviceTypeName, SensorDefinition, SensorKey,
+    DeviceType, DeviceTypeId, DeviceTypeName, ModelId, SensorDefinition, SensorKey, Vendor,
 };
 use varta_domain::models::measurement::{Measurement, MeasurementDetail};
 use varta_domain::models::measurement_type::MeasurementTypeId;
 use varta_domain::models::metadata::{MetaValueId, Metadata};
 use varta_domain::models::metric::{Metric, MetricId, MetricName};
-use varta_domain::models::sensor::{Sensor, SensorId};
+use varta_domain::models::sensor::{Sensor, SensorId, SensorName};
 use varta_domain::models::unit::UnitId;
 use varta_domain::models::value::SensorValue;
 
@@ -31,9 +31,9 @@ impl DeviceRow {
             .map_err(|e| DomainError::Internal(Box::new(e)))?;
         Ok(Device::new(
             DeviceId::new(self.id),
-            self.name,
-            self.device_type_id.map(DeviceTypeId::new),
-            self.device_address,
+            DeviceName::new(self.name),
+            self.device_type_id.map(DeviceTypeId::from),
+            self.device_address.map(DeviceAddress::from),
             self.is_active != 0,
             Metadata::new(MetaValueId::new(self.meta_id), tags),
         ))
@@ -68,11 +68,11 @@ impl DeviceTypeRow {
 
         Ok(DeviceType::new(
             DeviceTypeId::new(self.id),
-            self.vendor,
+            Vendor::new(self.vendor),
             DeviceTypeName::new(self.name),
             definition,
             base_metadata,
-            self.model_id,
+            self.model_id.map(ModelId::new),
         ))
     }
 }
@@ -107,7 +107,7 @@ impl SensorRow {
             SensorId::new(self.id),
             DeviceId::new(self.device_id),
             SensorKey::new(self.key),
-            self.sensor_name,
+            self.sensor_name.map(SensorName::new),
             MetricId::new(self.metric_id),
             metadata,
             Metadata::new(MetaValueId::new(self.eff_meta_id), eff_tags),
@@ -206,8 +206,8 @@ impl MeasurementDetailRow {
             tick_ts: from_ts(self.tick_ts),
             reading_ts: from_ts(self.reading_ts),
             sensor_id: SensorId::new(self.sensor_id),
-            sensor_name: self.sensor_name,
-            device_name: self.device_name,
+            sensor_name: self.sensor_name.map(SensorName::new),
+            device_name: DeviceName::new(self.device_name),
             metric: self.metric_name,
             unit: self.unit_symbol,
             tags,

@@ -6,17 +6,47 @@ use super::device_type::{DeviceTypeId, SensorKey};
 use super::metadata::Metadata;
 use super::sensor::{Sensor, SensorId};
 
-#[nutype(derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize))]
+#[nutype(derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, From))]
 pub struct DeviceId(i64);
+
+#[nutype(derive(
+    Debug,
+    Clone,
+    PartialEq,
+    Eq,
+    Hash,
+    Serialize,
+    Deserialize,
+    Display,
+    From,
+    AsRef,
+    Deref
+))]
+pub struct DeviceAddress(String);
+
+#[nutype(derive(
+    Debug,
+    Clone,
+    PartialEq,
+    Eq,
+    Hash,
+    Serialize,
+    Deserialize,
+    Display,
+    From,
+    AsRef,
+    Deref
+))]
+pub struct DeviceName(String);
 
 /// Physical hardware device - container for sensors.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Device {
     id: DeviceId,
-    name: String,
+    name: DeviceName,
     device_type_id: Option<DeviceTypeId>,
-    device_address: Option<String>,
+    device_address: Option<DeviceAddress>,
     is_active: bool,
     metadata: Metadata,
 }
@@ -24,9 +54,9 @@ pub struct Device {
 impl Device {
     pub fn new(
         id: DeviceId,
-        name: String,
+        name: DeviceName,
         device_type_id: Option<DeviceTypeId>,
-        device_address: Option<String>,
+        device_address: Option<DeviceAddress>,
         is_active: bool,
         metadata: Metadata,
     ) -> Self {
@@ -44,7 +74,7 @@ impl Device {
         self.id
     }
 
-    pub fn name(&self) -> &str {
+    pub fn name(&self) -> &DeviceName {
         &self.name
     }
 
@@ -52,8 +82,8 @@ impl Device {
         self.device_type_id
     }
 
-    pub fn device_address(&self) -> Option<&str> {
-        self.device_address.as_deref()
+    pub fn device_address(&self) -> Option<&DeviceAddress> {
+        self.device_address.as_ref()
     }
 
     pub fn is_active(&self) -> bool {
@@ -68,9 +98,9 @@ impl Device {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CreateDevice {
-    pub name: String,
+    pub name: DeviceName,
     pub device_type_id: Option<DeviceTypeId>,
-    pub device_address: Option<String>,
+    pub device_address: Option<DeviceAddress>,
     pub is_active: bool,
     pub metadata: Metadata,
 }
@@ -79,14 +109,14 @@ pub struct CreateDevice {
 #[serde(rename_all = "camelCase")]
 pub struct UpdateDevice {
     pub id: DeviceId,
-    pub name: String,
+    pub name: DeviceName,
     pub device_type_id: Option<DeviceTypeId>,
-    pub device_address: Option<String>,
+    pub device_address: Option<DeviceAddress>,
     pub is_active: bool,
     pub metadata: Metadata,
 }
 
-/// Aggregate root: Device + its Sensors. Enforces sensor membership invariants.
+/// Aggregate root: Device + its Sensors.
 #[derive(Debug, Clone)]
 pub struct DeviceAggregate {
     device: Device,
@@ -120,7 +150,7 @@ impl AsWritable for Device {
     fn as_writable(&self) -> UpdateDevice {
         UpdateDevice {
             id: self.id(),
-            name: self.name().to_string(),
+            name: self.name.clone(),
             device_type_id: self.device_type_id(),
             device_address: self.device_address.clone(),
             is_active: self.is_active,

@@ -7,16 +7,68 @@ use super::AsWritable;
 use super::metadata::Metadata;
 use super::metric::Metric;
 
-#[nutype(derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize))]
+#[nutype(derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, From))]
 pub struct DeviceTypeId(i64);
 
-#[nutype(derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize))]
+#[nutype(derive(
+    Debug,
+    Clone,
+    PartialEq,
+    Eq,
+    Hash,
+    Serialize,
+    Deserialize,
+    From,
+    AsRef,
+    Deref
+))]
 pub struct DeviceTypeName(String);
 
-#[nutype(derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize))]
+#[nutype(derive(
+    Debug,
+    Clone,
+    PartialEq,
+    Eq,
+    Hash,
+    Serialize,
+    Deserialize,
+    From,
+    AsRef,
+    Deref
+))]
 pub struct SensorKey(String);
 
-/// Blueprint for a single sensor within a device type.
+#[nutype(derive(
+    Debug,
+    Clone,
+    PartialEq,
+    Eq,
+    Hash,
+    Serialize,
+    Deserialize,
+    Display,
+    From,
+    AsRef,
+    Deref
+))]
+pub struct Vendor(String);
+
+#[nutype(derive(
+    Debug,
+    Clone,
+    PartialEq,
+    Eq,
+    Hash,
+    Serialize,
+    Deserialize,
+    Display,
+    From,
+    AsRef,
+    Deref
+))]
+pub struct ModelId(String);
+
+/// Defines a single sensor within a device type.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SensorDefinition {
@@ -44,26 +96,27 @@ impl SensorDefinition {
     }
 }
 
+/// Represents a type of device, e.g. "Vendor X Water leak sensor".
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct DeviceType {
     id: DeviceTypeId,
-    vendor: String,
+    vendor: Vendor,
     name: DeviceTypeName,
     #[serde(default)]
     definition: Vec<SensorDefinition>,
     base_metadata: Option<Metadata>,
-    model_id: Option<String>,
+    model_id: Option<ModelId>,
 }
 
 impl DeviceType {
     pub fn new(
         id: DeviceTypeId,
-        vendor: String,
+        vendor: Vendor,
         name: DeviceTypeName,
         definition: Vec<SensorDefinition>,
         base_metadata: Option<Metadata>,
-        model_id: Option<String>,
+        model_id: Option<ModelId>,
     ) -> Self {
         Self {
             id,
@@ -79,7 +132,7 @@ impl DeviceType {
         self.id
     }
 
-    pub fn vendor(&self) -> &str {
+    pub fn vendor(&self) -> &Vendor {
         &self.vendor
     }
 
@@ -95,8 +148,8 @@ impl DeviceType {
         self.base_metadata.as_ref()
     }
 
-    pub fn model_id(&self) -> Option<&str> {
-        self.model_id.as_deref()
+    pub fn model_id(&self) -> Option<&ModelId> {
+        self.model_id.as_ref()
     }
 
     pub fn validate(&self) -> crate::error::DomainResult<()> {
@@ -117,24 +170,24 @@ impl DeviceType {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CreateDeviceType {
-    pub vendor: String,
+    pub vendor: Vendor,
     pub name: DeviceTypeName,
     #[serde(default)]
     pub definition: Vec<SensorDefinition>,
     pub base_metadata: Option<Metadata>,
-    pub model_id: Option<String>,
+    pub model_id: Option<ModelId>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct UpdateDeviceType {
     pub id: DeviceTypeId,
-    pub vendor: String,
+    pub vendor: Vendor,
     pub name: DeviceTypeName,
     #[serde(default)]
     pub definition: Vec<SensorDefinition>,
     pub base_metadata: Option<Metadata>,
-    pub model_id: Option<String>,
+    pub model_id: Option<ModelId>,
 }
 
 impl AsWritable for DeviceType {
@@ -142,7 +195,7 @@ impl AsWritable for DeviceType {
     fn as_writable(&self) -> UpdateDeviceType {
         UpdateDeviceType {
             id: self.id(),
-            vendor: self.vendor().to_owned(),
+            vendor: self.vendor.clone(),
             name: self.name().clone(),
             definition: self.definition().clone(),
             base_metadata: self.base_metadata().cloned(),

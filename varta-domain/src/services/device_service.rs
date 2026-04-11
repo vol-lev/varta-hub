@@ -2,10 +2,12 @@ use std::collections::HashMap;
 
 use super::context::ServiceContext;
 use crate::error::{DomainError, DomainResult};
-use crate::models::device::{CreateDevice, Device, DeviceAggregate, DeviceId, UpdateDevice};
+use crate::models::device::{
+    CreateDevice, Device, DeviceAddress, DeviceAggregate, DeviceId, DeviceName, UpdateDevice,
+};
 use crate::models::device_type::{DeviceType, DeviceTypeId, SensorKey};
 use crate::models::metadata::Metadata;
-use crate::models::sensor::{CreateSensor, Sensor, SensorId};
+use crate::models::sensor::{CreateSensor, Sensor, SensorId, SensorName};
 
 pub async fn list(ctx: &ServiceContext) -> DomainResult<Vec<Device>> {
     ctx.container.device_repo.get_all().await
@@ -45,7 +47,7 @@ pub async fn provision_sensors(
             .create(&CreateSensor {
                 device_id,
                 key: sensor_def.key().clone(),
-                sensor_name: Some(sensor_def.key().clone().into_inner()),
+                sensor_name: Some(SensorName::new(sensor_def.key().clone().into_inner())),
                 metric_id,
                 metadata: None,
                 effective_metadata,
@@ -62,13 +64,13 @@ pub async fn provision_sensors(
 pub async fn register(
     ctx: &mut ServiceContext,
     device_type_id: DeviceTypeId,
-    device_name: String,
+    device_name: DeviceName,
     metadata_tags: HashMap<String, String>,
 ) -> DomainResult<DeviceAggregate> {
     if ctx.state.devices.contains_key(&device_name) {
         return Err(DomainError::Duplicate {
             entity: "Device",
-            id: device_name,
+            id: device_name.clone().into_inner(),
         });
     }
 
@@ -110,7 +112,7 @@ pub async fn register(
 pub async fn update(
     ctx: &mut ServiceContext,
     id: DeviceId,
-    name: String,
+    name: DeviceName,
     device_type_id: Option<DeviceTypeId>,
     device_address: Option<String>,
     is_active: bool,
@@ -132,7 +134,7 @@ pub async fn update(
             id,
             name: name.clone(),
             device_type_id,
-            device_address,
+            device_address: device_address.map(DeviceAddress::from),
             is_active,
             metadata,
         })
@@ -173,7 +175,7 @@ pub async fn update(
         ctx.state.sensor_lookup.remove(&name);
 
         if let Some(addr) = updated.device_address() {
-            ctx.state.quarantine.insert(addr.to_string(), updated.id());
+            ctx.state.quarantine.insert(addr.clone(), updated.id());
         }
     }
 
@@ -208,9 +210,9 @@ pub async fn delete(ctx: &mut ServiceContext, id: DeviceId) -> DomainResult<()> 
 
 pub async fn create(
     ctx: &mut ServiceContext,
-    name: String,
+    name: DeviceName,
     device_type_id: Option<DeviceTypeId>,
-    device_address: Option<String>,
+    device_address: Option<DeviceAddress>,
     is_active: bool,
     metadata_tags: HashMap<String, String>,
 ) -> DomainResult<Device> {

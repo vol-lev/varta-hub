@@ -1,7 +1,7 @@
 use async_trait::async_trait;
 use sqlx::SqlitePool;
 use varta_domain::error::{DomainError, DomainResult};
-use varta_domain::models::device::{CreateDevice, Device, DeviceId, UpdateDevice};
+use varta_domain::models::device::{CreateDevice, Device, DeviceAddress, DeviceId, UpdateDevice};
 use varta_domain::ports::device_repository::DeviceRepository;
 
 use crate::db_rows::DeviceRow;
@@ -56,7 +56,11 @@ impl DeviceRepository for SqliteDeviceRepo {
         .into_domain()
     }
 
-    async fn get_by_device_address(&self, device_address: &str) -> DomainResult<Option<Device>> {
+    async fn get_by_device_address(
+        &self,
+        device_address: &DeviceAddress,
+    ) -> DomainResult<Option<Device>> {
+        let device_address = device_address.as_ref();
         sqlx::query_as!(
             DeviceRow,
             r#"SELECT d.id AS "id!: i64", d.name,
@@ -77,7 +81,7 @@ impl DeviceRepository for SqliteDeviceRepo {
     }
 
     async fn create(&self, input: &CreateDevice) -> DomainResult<Device> {
-        let name = &input.name;
+        let name = input.name.as_ref();
         let device_type_id = input.device_type_id.map(|id| id.into_inner());
         let meta_id = input.metadata.id().into_inner();
         let device_address = input.device_address.as_deref();
@@ -100,7 +104,7 @@ impl DeviceRepository for SqliteDeviceRepo {
 
     async fn update(&self, input: &UpdateDevice) -> DomainResult<Device> {
         let id_val = input.id.into_inner();
-        let name = &input.name;
+        let name = input.name.as_ref();
         let device_type_id = input.device_type_id.map(|id| id.into_inner());
         let meta_id = input.metadata.id().into_inner();
         let device_address = input.device_address.as_deref();

@@ -27,7 +27,7 @@ fn to_response(sensor: &Sensor) -> SensorResponse {
         id: sensor.id().into_inner(),
         device_id: sensor.device_id().into_inner(),
         key: sensor.key().clone().into_inner(),
-        sensor_name: sensor.sensor_name().map(str::to_string),
+        sensor_name: sensor.sensor_name().map(|n| n.clone().into_inner()),
         metric_id: sensor.metric_id().into_inner(),
         metadata: sensor.metadata().map(|m| m.tags().clone()),
         effective_metadata: sensor.effective_metadata().tags().clone(),

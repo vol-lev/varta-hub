@@ -17,3 +17,13 @@ pub fn bridge_wildcard_topic(prefix: &str) -> String {
 pub fn all_devices_wildcard_topic(prefix: &str) -> String {
     format!("{prefix}/+")
 }
+
+/// Extracts the friendly_name from a topic like {prefix}/{friendly_name}.
+pub fn topic_to_friendly_name(topic: &str, prefix: &str) -> Option<String> {
+    let prefix_with_slash = format!("{prefix}/");
+    let name = topic.strip_prefix(&prefix_with_slash)?;
+    if name.is_empty() || name.contains('/') {
+        return None;
+    }
+    Some(name.to_string())
+}

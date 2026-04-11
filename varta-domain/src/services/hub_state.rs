@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 
-use crate::models::device::{DeviceAggregate, DeviceId};
+use crate::models::device::{DeviceAddress, DeviceAggregate, DeviceId, DeviceName};
 use crate::models::device_type::{DeviceType, DeviceTypeId, SensorKey};
 use crate::models::metadata::{MetaValueId, Metadata};
 use crate::models::sensor::SensorId;
@@ -10,12 +10,12 @@ use crate::models::snapshot::SystemInstant;
 pub struct HubState {
     pub(crate) device_types: HashMap<DeviceTypeId, DeviceType>,
     /// device_name -> aggregate
-    pub(crate) devices: HashMap<String, DeviceAggregate>,
+    pub(crate) devices: HashMap<DeviceName, DeviceAggregate>,
     /// device_name -> sensor_key -> sensor_id  (fast-path index for MQTT hot path)
-    pub(crate) sensor_lookup: HashMap<String, HashMap<SensorKey, SensorId>>,
+    pub(crate) sensor_lookup: HashMap<DeviceName, HashMap<SensorKey, SensorId>>,
     pub(crate) instant: SystemInstant,
     /// device_address -> DeviceId  (quarantined/unidentified devices)
-    pub(crate) quarantine: HashMap<String, DeviceId>,
+    pub(crate) quarantine: HashMap<DeviceAddress, DeviceId>,
     /// cached empty metadata, used when persisting measurements (avoids per-reading upsert)
     pub(crate) default_meta: Option<Metadata>,
 }
@@ -40,11 +40,11 @@ impl HubState {
         &self.device_types
     }
 
-    pub fn devices(&self) -> &HashMap<String, DeviceAggregate> {
+    pub fn devices(&self) -> &HashMap<DeviceName, DeviceAggregate> {
         &self.devices
     }
 
-    pub fn sensor_lookup(&self) -> &HashMap<String, HashMap<SensorKey, SensorId>> {
+    pub fn sensor_lookup(&self) -> &HashMap<DeviceName, HashMap<SensorKey, SensorId>> {
         &self.sensor_lookup
     }
 
@@ -52,7 +52,7 @@ impl HubState {
         &self.instant
     }
 
-    pub fn quarantine(&self) -> &HashMap<String, DeviceId> {
+    pub fn quarantine(&self) -> &HashMap<DeviceAddress, DeviceId> {
         &self.quarantine
     }
 }

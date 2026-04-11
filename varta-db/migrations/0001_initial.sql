@@ -10,7 +10,7 @@ PRAGMA foreign_keys = ON;
 CREATE TABLE cfg_meta_values (
     id INTEGER PRIMARY KEY,
     hash BLOB NOT NULL UNIQUE,
-    data TEXT NOT NULL, -- JSON representation
+    data TEXT NOT NULL, 
     created_at INTEGER NOT NULL DEFAULT (unixepoch())
 ) STRICT;
 
@@ -40,10 +40,10 @@ INSERT INTO cfg_measurement_types (id, name, description) VALUES
 
 -- units of measurement dictionary
 CREATE TABLE cfg_units (
-    id          INTEGER PRIMARY KEY AUTOINCREMENT,
-    unit        TEXT    NOT NULL UNIQUE, -- e.g., 'Celsius', 'Percent'
-    name        TEXT,                    -- e.g., 'Celsius', 'Percentage'
-    symbol      TEXT,                    -- e.g., '°C', '%'
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    unit TEXT NOT NULL UNIQUE, -- e.g., 'Celsius', 'Percent'
+    name TEXT, -- e.g., 'Celsius', 'Percentage'
+    symbol TEXT, -- e.g., '°C', '%'
     description TEXT
 ) STRICT;
 
@@ -83,16 +83,16 @@ CREATE TABLE cfg_device_types (
     name TEXT NOT NULL,
     definition TEXT, -- JSON structure of capabilities
     base_metavalue_id INTEGER,
-    model_id TEXT UNIQUE,             -- Z2M model identifier, e.g. "WSDCGQ11LM"
+    model_id TEXT UNIQUE, -- Z2M model identifier, e.g. "WSDCGQ11LM"
     FOREIGN KEY (base_metavalue_id) REFERENCES cfg_meta_values (id)
 ) STRICT;
 
 CREATE TABLE cfg_devices (
     id INTEGER PRIMARY KEY,
     name TEXT NOT NULL UNIQUE,
-    device_type_id INTEGER,           -- nullable: NULL = quarantine (unidentified device)
+    device_type_id INTEGER, -- nullable: NULL = quarantine (unidentified device)
     device_metavalue_id INTEGER NOT NULL,
-    device_address TEXT UNIQUE,       -- Z2M ieee_address
+    device_address TEXT UNIQUE,-- Z2M ieee_address
     is_active INTEGER NOT NULL DEFAULT 1,
     FOREIGN KEY (device_type_id) REFERENCES cfg_device_types (id),
     FOREIGN KEY (device_metavalue_id) REFERENCES cfg_meta_values (id)
@@ -103,7 +103,7 @@ CREATE TABLE cfg_sensors (
     device_id INTEGER NOT NULL,
     metric_id INTEGER NOT NULL,
     key TEXT NOT NULL,
-    sensor_name TEXT,                 -- human-readable name
+    sensor_name TEXT, -- human-readable name
     sensor_metavalue_id INTEGER,
     effective_metavalue_id INTEGER NOT NULL,
     FOREIGN KEY (device_id) REFERENCES cfg_devices (id),
@@ -132,7 +132,7 @@ CREATE TABLE telem_measurements (
     FOREIGN KEY (measurement_type_id) REFERENCES cfg_measurement_types (id)
 ) STRICT;
 
-CREATE INDEX idx_telem_sensor_tick ON telem_measurements (sensor_id, tick_ts DESC);
+CREATE INDEX idx_telem_sensor_tick ON telem_measurements (sensor_id, tick_ts);
 
 CREATE INDEX idx_telem_tick ON telem_measurements (tick_ts);
 
@@ -140,9 +140,8 @@ CREATE INDEX idx_telem_tick ON telem_measurements (tick_ts);
 -- main persistence storage
 CREATE TABLE snap_instants (
     tick_ts INTEGER PRIMARY KEY,
-    data TEXT NOT NULL -- JSON payload of the full system state
+    data TEXT NOT NULL
 ) STRICT;
-
 
 -- telemetry view with enriched context for API queries
 CREATE VIEW telem_v_telemetry AS

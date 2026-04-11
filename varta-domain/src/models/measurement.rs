@@ -3,10 +3,10 @@ use std::collections::HashMap;
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 
-use super::device::DeviceId;
+use super::device::{DeviceId, DeviceName};
 use super::measurement_type::MeasurementTypeId;
 use super::metadata::Metadata;
-use super::sensor::SensorId;
+use super::sensor::{SensorId, SensorName};
 use super::value::SensorValue;
 
 /// A single normalized data point: one sensor's value at a given tick.
@@ -71,8 +71,8 @@ pub struct MeasurementDetail {
     pub tick_ts: DateTime<Utc>,
     pub reading_ts: DateTime<Utc>,
     pub sensor_id: SensorId,
-    pub sensor_name: Option<String>,
-    pub device_name: String,
+    pub sensor_name: Option<SensorName>,
+    pub device_name: DeviceName,
     pub metric: String,
     pub unit: Option<String>,
     pub tags: HashMap<String, String>,
@@ -84,9 +84,9 @@ pub struct TelemetryFilter {
     pub from: DateTime<Utc>,
     pub to: DateTime<Utc>,
     pub device_id: Option<DeviceId>,
-    pub device_name: Option<String>,
+    pub device_name: Option<DeviceName>,
     pub sensor_id: Option<SensorId>,
-    pub sensor_name: Option<String>,
+    pub sensor_name: Option<SensorName>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

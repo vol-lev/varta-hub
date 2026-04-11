@@ -1,4 +1,3 @@
-pub mod bridge;
 mod client;
 pub mod config;
 pub mod error;

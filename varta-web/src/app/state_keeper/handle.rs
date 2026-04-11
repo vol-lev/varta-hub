@@ -3,12 +3,12 @@ use std::sync::{Arc, RwLock};
 
 use tokio::sync::{mpsc, oneshot};
 use varta_domain::error::DomainError;
-use varta_domain::models::device::{Device, DeviceAggregate, DeviceId};
+use varta_domain::models::device::{Device, DeviceAddress, DeviceAggregate, DeviceId, DeviceName};
 use varta_domain::models::device_type::{
-    CreateDeviceType, DeviceType, DeviceTypeId, SensorKey, UpdateDeviceType,
+    CreateDeviceType, DeviceType, DeviceTypeId, ModelId, SensorKey, UpdateDeviceType, Vendor,
 };
 use varta_domain::models::metric::MetricId;
-use varta_domain::models::sensor::{Sensor, SensorId};
+use varta_domain::models::sensor::{Sensor, SensorId, SensorName};
 use varta_domain::models::snapshot::SystemInstant;
 use varta_domain::models::value::SensorValue;
 use varta_domain::ports::device_repository::DeviceRepository;
@@ -151,7 +151,7 @@ impl StateHandle {
         self.tx
             .send(Command::RegisterDevice {
                 device_type_id,
-                device_name,
+                device_name: DeviceName::new(device_name),
                 metadata_tags,
                 reply: tx,
             })
@@ -199,7 +199,7 @@ impl StateHandle {
         self.tx
             .send(Command::UpdateDevice {
                 id,
-                name,
+                name: DeviceName::new(name),
                 device_type_id,
                 device_address,
                 is_active,
@@ -214,7 +214,7 @@ impl StateHandle {
             .map_err(StateError::Domain)?;
         {
             let mut set = self.active_devices.write().unwrap();
-            set.remove(old.name());
+            set.remove(&old.name().to_string());
             if device.is_active() {
                 set.insert(device.name().to_string());
             }
@@ -232,7 +232,10 @@ impl StateHandle {
         rx.await
             .map_err(|_| StateError::ChannelClosed)?
             .map_err(StateError::Domain)?;
-        self.active_devices.write().unwrap().remove(old.name());
+        self.active_devices
+            .write()
+            .unwrap()
+            .remove(&old.name().to_string());
         Ok(())
     }
 
@@ -264,7 +267,7 @@ impl StateHandle {
         let (tx, rx) = oneshot::channel();
         self.tx
             .send(Command::CreateDevice {
-                name,
+                name: DeviceName::new(name),
                 device_type_id,
                 device_address,
                 is_active,
@@ -310,7 +313,7 @@ impl StateHandle {
             .send(Command::CreateSensor {
                 device_id,
                 key,
-                sensor_name,
+                sensor_name: sensor_name.map(SensorName::new),
                 metric_id,
                 metadata_tags,
                 reply: tx,
@@ -346,7 +349,7 @@ impl StateHandle {
             .send(Command::UpdateSensor {
                 id,
                 key,
-                sensor_name,
+                sensor_name: sensor_name.map(SensorName::new),
                 metric_id,
                 metadata_tags,
                 reply: tx,
@@ -372,10 +375,10 @@ impl StateHandle {
     /// Fire-and-forget - drops silently if buffer is full.
     pub fn announce_device(
         &self,
-        device_address: String,
-        friendly_name: String,
-        vendor: Option<String>,
-        model_id: Option<String>,
+        device_address: DeviceAddress,
+        friendly_name: DeviceName,
+        vendor: Option<Vendor>,
+        model_id: Option<ModelId>,
     ) {
         let _ = self.tx.try_send(Command::AnnounceDevice {
             device_address,
@@ -388,7 +391,7 @@ impl StateHandle {
     /// Fire-and-forget on the hot path - drops silently if buffer is full.
     pub fn update_sensor_value(
         &self,
-        device_name: String,
+        device_name: DeviceName,
         sensor_key: SensorKey,
         value: SensorValue,
     ) {

@@ -18,18 +18,38 @@ fn default_keep_alive_secs() -> u64 {
 }
 
 #[derive(Debug, Clone, Deserialize)]
-pub struct AppConfig {
-    pub server_host: IpAddr,
-    pub server_port: u16,
-    pub log_level: LogLevel,
+pub struct ServerConfig {
+    pub host: IpAddr,
+    pub port: u16,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct DbConfig {
+    pub path: String,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct MqttSettings {
+    pub host: String,
+    pub port: u16,
+    pub topic_prefix: String,
+    #[serde(default = "default_keep_alive_secs")]
+    pub keep_alive_secs: u64,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct LogConfig {
+    pub level: LogLevel,
+    #[serde(default = "default_log_dir")]
+    pub dir: String,
     #[serde(default = "default_app_name")]
     pub app_name: Cow<'static, str>,
-    #[serde(default = "default_log_dir")]
-    pub log_dir: String,
-    pub db_path: String,
-    pub mqtt_host: String,
-    pub mqtt_port: u16,
-    pub mqtt_topic_prefix: String,
-    #[serde(default = "default_keep_alive_secs")]
-    pub mqtt_keep_alive_secs: u64,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct AppConfig {
+    pub server: ServerConfig,
+    pub db:     DbConfig,
+    pub mqtt:   MqttSettings,
+    pub log:    LogConfig,
 }

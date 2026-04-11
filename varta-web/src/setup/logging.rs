@@ -14,8 +14,8 @@ use crate::app::config::AppConfig;
 pub fn init_logging(config: &AppConfig) -> Vec<WorkerGuard> {
     tracing_log::LogTracer::init().expect("failed to set LogTracer");
 
-    let level: Level = config.log_level.into();
-    let level_filter = LevelFilter::from(config.log_level);
+    let level: Level = config.log.level.into();
+    let level_filter = LevelFilter::from(config.log.level);
 
     let (nb_stdout, stdout_guard) = non_blocking(std::io::stdout());
     let (nb_stderr, stderr_guard) = non_blocking(std::io::stderr());
@@ -28,11 +28,11 @@ pub fn init_logging(config: &AppConfig) -> Vec<WorkerGuard> {
         .with_thread_ids(true);
 
     let filename = format!("app-{}.log", chrono::Local::now().format("%Y%m%d_%H%M%S"));
-    let file_appender = rolling::never(&config.log_dir, filename);
+    let file_appender = rolling::never(&config.log.dir, filename);
     let (nb_file, file_guard) = non_blocking(file_appender);
 
     let json_storage_layer = JsonStorageLayer;
-    let bunyan_layer = BunyanFormattingLayer::new(config.app_name.to_string(), nb_file);
+    let bunyan_layer = BunyanFormattingLayer::new(config.log.app_name.to_string(), nb_file);
 
     let subscriber = Registry::default()
         .with(level_filter)

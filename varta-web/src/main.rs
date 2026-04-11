@@ -30,14 +30,14 @@ async fn main() -> anyhow::Result<()> {
     let _guards = init_logging(&config);
 
     tracing::info!(
-        app = %config.app_name,
-        db_path = %config.db_path,
-        mqtt_host = %config.mqtt_host,
-        mqtt_port = config.mqtt_port,
+        app = %config.log.app_name,
+        db_path = %config.db.path,
+        mqtt_host = %config.mqtt.host,
+        mqtt_port = config.mqtt.port,
         "starting varta-web"
     );
 
-    let pool = varta_db::pool::build_pool(&config.db_path)
+    let pool = varta_db::pool::build_pool(&config.db.path)
         .await
         .context("failed to create database pool")?;
     varta_db::migrations::run_migrations(&pool)
@@ -80,17 +80,17 @@ async fn main() -> anyhow::Result<()> {
 
     // Spawn MQTT subscriber
     let mqtt_config = varta_mqtt::config::MqttConfig {
-        host: config.mqtt_host.clone(),
-        port: config.mqtt_port,
-        client_id: format!("{}-subscriber", config.app_name),
-        keep_alive_secs: config.mqtt_keep_alive_secs,
+        host: config.mqtt.host.clone(),
+        port: config.mqtt.port,
+        client_id: format!("{}-subscriber", config.log.app_name),
+        keep_alive_secs: config.mqtt.keep_alive_secs,
     };
     let client = varta_mqtt::connect(&mqtt_config);
 
     // Bridge: {prefix}/bridge/# -> device snapshots + join/leave events
     discovery::start(
         &client,
-        &config.mqtt_topic_prefix,
+        &config.mqtt.topic_prefix,
         state_handle.clone(),
         shutdown.child_token(),
     )
@@ -99,13 +99,13 @@ async fn main() -> anyhow::Result<()> {
     // Telemetry: {prefix}/+ -> direct device publishes like zigbee2mqtt/water-leak-bath
     telemetry::start(
         &client,
-        &config.mqtt_topic_prefix,
+        &config.mqtt.topic_prefix,
         state_handle.clone(),
         shutdown.child_token(),
     )
     .await;
 
-    let addr = SocketAddr::new(config.server_host, config.server_port);
+    let addr = SocketAddr::new(config.server.host, config.server.port);
     let listener = tokio::net::TcpListener::bind(addr).await?;
     tracing::info!("listening on http://{addr}");
     tracing::info!("swagger UI at http://{addr}/swagger-ui/");

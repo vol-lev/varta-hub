@@ -1,4 +1,5 @@
 use super::hub_state::HubState;
+use crate::models::snapshot::SystemInstant;
 use crate::ports::device_repository::DeviceRepository;
 use crate::ports::device_type_repository::DeviceTypeRepository;
 use crate::ports::measurement_repository::MeasurementRepository;
@@ -46,5 +47,9 @@ impl ServiceContext {
 
     pub fn state(&self) -> &HubState {
         &self.state
+    }
+
+    pub fn set_instant(&mut self, instant: SystemInstant) {
+        self.state.set_instant(instant);
     }
 }

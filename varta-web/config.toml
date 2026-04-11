@@ -14,3 +14,6 @@ topic_prefix = "zigbee2mqtt"
 level    = "debug"
 dir      = "."
 app_name = "varta-web"
+
+snapshot_interval_secs = 30
+snapshot_max_age_secs  = 300

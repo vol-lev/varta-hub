@@ -11,11 +11,13 @@ use varta_db::repos::measurement_repo::SqliteMeasurementRepo;
 use varta_db::repos::metadata_repo::SqliteMetadataRepo;
 use varta_db::repos::metric_repo::SqliteMetricRepo;
 use varta_db::repos::sensor_repo::SqliteSensorRepo;
+use varta_db::repos::snapshot_store::SqliteSnapshotStore;
 use varta_db::repos::unit_repo::SqliteUnitRepo;
 use varta_domain::ports::measurement_repository::MeasurementRepository;
 use varta_domain::ports::metadata_repository::MetadataRepository;
 use varta_domain::ports::metric_repository::MetricRepository;
 use varta_domain::ports::unit_repository::UnitRepository;
+use varta_web::app::snapshot_service::SnapshotService;
 use varta_web::app::state_keeper::StateHandle;
 use varta_web::app::{discovery, telemetry};
 use varta_web::cli::Cli;
@@ -56,6 +58,15 @@ async fn main() -> anyhow::Result<()> {
 
     // Spawn actor (loads from DB, then enters message loop)
     tokio::spawn(keeper.run());
+
+    // Restore last snapshot on startup and periodically save it so it survives restarts.
+    SnapshotService::new(
+        Box::new(SqliteSnapshotStore::new(pool.clone())),
+        state_handle.clone(),
+        config.snapshot_interval_secs,
+        config.snapshot_max_age_secs,
+    )
+    .spawn();
 
     let metric_repo: Arc<dyn MetricRepository + Send + Sync> =
         Arc::new(SqliteMetricRepo::new(pool.clone()));

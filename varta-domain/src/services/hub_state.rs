@@ -32,6 +32,10 @@ impl HubState {
         }
     }
 
+    pub fn set_instant(&mut self, instant: SystemInstant) {
+        self.instant = instant;
+    }
+
     pub fn set_default_meta(&mut self, id: i64) {
         self.default_meta = Some(Metadata::new(MetaValueId::new(id), HashMap::new()));
     }

@@ -414,6 +414,15 @@ impl StateHandle {
         }
     }
 
+    pub async fn restore_instant(&self, instant: SystemInstant) -> Result<(), StateError> {
+        let (tx, rx) = oneshot::channel();
+        self.tx
+            .send(Command::RestoreInstant { instant, reply: tx })
+            .await
+            .map_err(|_| StateError::ChannelClosed)?;
+        rx.await.map_err(|_| StateError::ChannelClosed)
+    }
+
     pub async fn get_snapshot(&self) -> Result<SystemInstant, StateError> {
         let (tx, rx) = oneshot::channel();
         self.tx

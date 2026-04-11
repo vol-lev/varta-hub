@@ -17,6 +17,14 @@ fn default_keep_alive_secs() -> u64 {
     30
 }
 
+fn default_snapshot_interval_secs() -> u64 {
+    30
+}
+
+fn default_snapshot_max_age_secs() -> u64 {
+    300
+}
+
 #[derive(Debug, Clone, Deserialize)]
 pub struct ServerConfig {
     pub host: IpAddr,
@@ -52,4 +60,8 @@ pub struct AppConfig {
     pub db:     DbConfig,
     pub mqtt:   MqttSettings,
     pub log:    LogConfig,
+    #[serde(default = "default_snapshot_interval_secs")]
+    pub snapshot_interval_secs: u64,
+    #[serde(default = "default_snapshot_max_age_secs")]
+    pub snapshot_max_age_secs: u64,
 }

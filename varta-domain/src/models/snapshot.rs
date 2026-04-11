@@ -69,4 +69,8 @@ impl SystemInstant {
         self.tick_ts = snapshot.tick_ts();
         self.readings.insert(snapshot.sensor_id(), snapshot);
     }
+
+    pub fn purge_stale(&mut self, cutoff: DateTime<Utc>) {
+        self.readings.retain(|_, s| s.tick_ts() >= cutoff);
+    }
 }

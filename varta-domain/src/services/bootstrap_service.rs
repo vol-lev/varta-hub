@@ -6,7 +6,7 @@ use super::context::ServiceContext;
 use crate::models::device::DeviceAggregate;
 use crate::models::device_type::SensorKey;
 
-/// Loads device types, active devices, and their sensors into in-memory state on startup.
+/// Loads device types, active devices, their sensors, and default metadata into in-memory state.
 pub async fn load(ctx: &mut ServiceContext) {
     // Pre-load empty metadata once so measurements don't need a per-reading upsert.
     match ctx.container.metadata_repo.upsert(&HashMap::new()).await {

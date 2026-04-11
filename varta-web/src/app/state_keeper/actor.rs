@@ -104,7 +104,7 @@ impl StateKeeper {
                 is_active,
                 metadata_tags,
                 reply,
-            } => {                
+            } => {
                 let _ = reply.send(
                     device_service::create(
                         &mut self.ctx,
@@ -200,6 +200,10 @@ impl StateKeeper {
             }
             Command::GetSnapshot { reply } => {
                 let _ = reply.send(ingest_service::snapshot(&self.ctx).clone());
+            }
+            Command::RestoreInstant { instant, reply } => {
+                self.ctx.set_instant(instant);
+                let _ = reply.send(());
             }
         }
     }

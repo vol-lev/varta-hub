@@ -126,4 +126,8 @@ pub enum Command {
     GetSnapshot {
         reply: oneshot::Sender<SystemInstant>,
     },
+    RestoreInstant {
+        instant: SystemInstant,
+        reply: oneshot::Sender<()>,
+    },
 }

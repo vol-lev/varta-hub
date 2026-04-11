@@ -4,8 +4,6 @@ members = [
     "varta-domain",
     "varta-mqtt",
     "varta-db",
-    "varta-mini",
-    "varta-sim",
     "varta-web",
 ]
 

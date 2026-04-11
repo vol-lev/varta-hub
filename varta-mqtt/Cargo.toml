@@ -1,0 +1,14 @@
+[package]
+name = "varta-mqtt"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+varta-domain = { workspace = true }
+parking_lot = { workspace = true }
+rumqttc = { workspace = true }
+tokio = { workspace = true }
+tracing = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+thiserror = { workspace = true }

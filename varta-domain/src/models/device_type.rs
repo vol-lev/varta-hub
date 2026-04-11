@@ -1,0 +1,132 @@
+use std::collections::HashMap;
+
+use nutype::nutype;
+use serde::{Deserialize, Serialize};
+
+use super::AsWritable;
+use super::metadata::Metadata;
+use super::metric::Metric;
+
+#[nutype(derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize))]
+pub struct DeviceTypeId(i64);
+
+#[nutype(derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize))]
+pub struct DeviceTypeName(String);
+
+#[nutype(derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize))]
+pub struct SensorKey(String);
+
+/// Blueprint for a single sensor within a device type.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SensorDefinition {
+    key: SensorKey,
+    metric: Metric,
+    #[serde(default, skip_serializing_if = "HashMap::is_empty")]
+    tags: HashMap<String, String>,
+}
+
+impl SensorDefinition {
+    pub fn new(key: SensorKey, metric: Metric, tags: HashMap<String, String>) -> Self {
+        Self { key, metric, tags }
+    }
+
+    pub fn key(&self) -> &SensorKey {
+        &self.key
+    }
+
+    pub fn metric(&self) -> &Metric {
+        &self.metric
+    }
+
+    pub fn tags(&self) -> &HashMap<String, String> {
+        &self.tags
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DeviceType {
+    id: DeviceTypeId,
+    name: DeviceTypeName,
+    #[serde(default)]
+    definition: Vec<SensorDefinition>,
+    base_metadata: Option<Metadata>,
+}
+
+impl DeviceType {
+    pub fn new(
+        id: DeviceTypeId,
+        name: DeviceTypeName,
+        definition: Vec<SensorDefinition>,
+        base_metadata: Option<Metadata>,
+    ) -> Self {
+        Self {
+            id,
+            name,
+            definition,
+            base_metadata,
+        }
+    }
+
+    pub fn id(&self) -> DeviceTypeId {
+        self.id
+    }
+
+    pub fn name(&self) -> &DeviceTypeName {
+        &self.name
+    }
+
+    pub fn definition(&self) -> &Vec<SensorDefinition> {
+        &self.definition
+    }
+
+    pub fn base_metadata(&self) -> Option<&Metadata> {
+        self.base_metadata.as_ref()
+    }
+
+    pub fn validate(&self) -> crate::error::DomainResult<()> {
+        use std::collections::HashSet;
+        let mut seen = HashSet::new();
+        for def in &self.definition {
+            if !seen.insert(def.key()) {
+                return Err(crate::error::DomainError::Validation(format!(
+                    "duplicate sensor key '{}' in device type definition",
+                    def.key().clone().into_inner()
+                )));
+            }
+        }
+        Ok(())
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CreateDeviceType {
+    pub name: DeviceTypeName,
+    #[serde(default)]
+    pub definition: Vec<SensorDefinition>,
+    pub base_metadata: Option<Metadata>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UpdateDeviceType {
+    pub id: DeviceTypeId,
+    pub name: DeviceTypeName,
+    #[serde(default)]
+    pub definition: Vec<SensorDefinition>,
+    pub base_metadata: Option<Metadata>,
+}
+
+impl AsWritable for DeviceType {
+    type Writable = UpdateDeviceType;
+    fn as_writable(&self) -> UpdateDeviceType {
+        UpdateDeviceType {
+            id: self.id(),
+            name: self.name().clone(),
+            definition: self.definition().clone(),
+            base_metadata: self.base_metadata().cloned(),
+        }
+    }
+}

@@ -1,0 +1,27 @@
+services:
+  # The MQTT Broker
+  mosquitto:
+    image: eclipse-mosquitto:latest
+    container_name: varta-mqtt
+    restart: unless-stopped
+    ports:
+      - "1883:1883"
+    volumes:
+      - ./deploy/mosquitto/config:/mosquitto/config
+      - ./deploy/mosquitto/data:/mosquitto/data
+      - ./deploy/mosquitto/log:/mosquitto/log
+
+  # The Zigbee Bridge
+  zigbee2mqtt:
+    container_name: varta-z2m
+    image: ghcr.io/koenkk/zigbee2mqtt
+    restart: unless-stopped
+    depends_on:
+      - mosquitto
+    volumes:
+      - ./deploy/zigbee2mqtt/data:/app/data
+      - /run/udev:/run/udev:ro
+    ports:
+      - "8080:8080"
+    environment:
+      - TZ=Europe/Kyiv

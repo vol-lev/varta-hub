@@ -1,0 +1,189 @@
+classDiagram
+    direction TB
+
+    %% ─── Core Entities ───────────────────────────────────────────────
+
+    class DeviceType {
+        +DeviceTypeId id
+        +DeviceTypeName name
+        +Vec~SensorDefinition~ definition
+        +Option~Metadata~ base_metadata
+    }
+
+    class SensorDefinition {
+        +SensorKey key
+        +Metric metric
+        +HashMap~String,String~ tags
+    }
+
+    class Device {
+        +DeviceId id
+        +DeviceTypeId device_type_id
+        +Metadata metadata
+    }
+
+    class Sensor {
+        +SensorId id
+        +DeviceId device_id
+        +SensorKey key
+        +MetricId metric_id
+        +Option~Metadata~ metadata
+        +Metadata effective_metadata
+    }
+
+    class Measurement {
+        +DateTime tick_ts
+        +DateTime reading_ts
+        +SensorId sensor_id
+        +Metadata metadata
+        +MeasurementTypeId measurement_type_id
+        +SensorValue value
+    }
+
+    %% ─── Value System ─────────────────────────────────────────────────
+
+    class SensorValue {
+        <<enum>>
+        Metric(f64)
+        Indicator(bool)
+        Status(String)
+        Vector(Vec~f64~)
+    }
+
+    class MeasurementTypeId {
+        <<enum>>
+        Metric = 0
+        Indicator = 1
+        Status = 2
+        Vector = 3
+        Identity = 4
+        DateTime = 5
+        Duration = 6
+    }
+
+    %% ─── Metric / Unit ────────────────────────────────────────────────
+
+    class Metric {
+        +MetricId id
+        +MetricName name
+        +UnitKey unit
+        +MeasurementTypeId measurement_type_id
+        +Option~Metadata~ metadata
+    }
+
+    class Unit {
+        +UnitKey unit
+        +Option~String~ name
+        +Option~String~ symbol
+        +Option~String~ description
+    }
+
+    %% ─── Metadata ─────────────────────────────────────────────────────
+
+    class Metadata {
+        +MetaValueId id
+        +HashMap~String,String~ tags
+    }
+
+    %% ─── Snapshot / System Instant ────────────────────────────────────
+
+    class SystemInstant {
+        +DateTime tick_ts
+        +Vec~SensorSnapshot~ readings
+    }
+
+    class SensorSnapshot {
+        +SensorId sensor_id
+        +SensorValue value
+        +DateTime tick_ts
+    }
+
+    %% ─── Ports (traits) ───────────────────────────────────────────────
+
+    class DeviceRepository {
+        <<port>>
+        +find_all() Vec~Device~
+        +find_by_id(id) Option~Device~
+        +create(dto) Device
+        +update(dto) Device
+        +delete(id)
+    }
+
+    class SensorRepository {
+        <<port>>
+        +find_by_device(id) Vec~Sensor~
+        +create(dto) Sensor
+        +update(dto) Sensor
+        +delete(id)
+    }
+
+    class MeasurementRepository {
+        <<port>>
+        +insert(dto) Measurement
+        +find_by_sensor(id) Vec~Measurement~
+    }
+
+    class MetricRepository {
+        <<port>>
+        +find_all() Vec~Metric~
+        +find_by_id(id) Option~Metric~
+        +create(dto) Metric
+    }
+
+    class UnitRepository {
+        <<port>>
+        +find_all() Vec~Unit~
+        +find_by_key(key) Option~Unit~
+    }
+
+    class DeviceTypeRepository {
+        <<port>>
+        +find_all() Vec~DeviceType~
+        +find_by_id(id) Option~DeviceType~
+        +create(dto) DeviceType
+        +update(dto) DeviceType
+    }
+
+    class MetadataRepository {
+        <<port>>
+        +find_or_create(tags) Metadata
+    }
+
+    class SnapshotStore {
+        <<port>>
+        +get() SystemInstant
+        +update(snapshot)
+    }
+
+    %% ─── Relationships ────────────────────────────────────────────────
+
+    DeviceType "1" --> "0..*" SensorDefinition : defines
+    SensorDefinition --> Metric : uses
+
+    Device --> DeviceType : typed by
+    Device --> Metadata : has
+
+    Sensor --> Device : belongs to
+    Sensor --> Metric : measures
+    Sensor --> Metadata : has
+
+    Measurement --> Sensor : produced by
+    Measurement --> SensorValue : carries
+    Measurement --> Metadata : tagged with
+    Measurement --> MeasurementTypeId : typed by
+
+    Metric --> Unit : measured in
+    Metric --> MeasurementTypeId : typed by
+    Metric --> Metadata : has
+
+    SystemInstant "1" --> "0..*" SensorSnapshot : contains
+    SensorSnapshot --> SensorValue : carries
+
+    DeviceRepository ..> Device : manages
+    SensorRepository ..> Sensor : manages
+    MeasurementRepository ..> Measurement : manages
+    MetricRepository ..> Metric : manages
+    UnitRepository ..> Unit : manages
+    DeviceTypeRepository ..> DeviceType : manages
+    MetadataRepository ..> Metadata : manages
+    SnapshotStore ..> SystemInstant : stores

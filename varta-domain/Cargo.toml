@@ -1,0 +1,12 @@
+[package]
+name = "varta-domain"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+chrono      = { workspace = true }
+nutype      = { workspace = true }
+serde       = { workspace = true }
+serde_json  = { workspace = true }
+thiserror   = { workspace = true }
+async-trait = { workspace = true }

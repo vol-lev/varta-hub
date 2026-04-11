@@ -1,0 +1,95 @@
+use nutype::nutype;
+use serde::{Deserialize, Serialize};
+
+use super::AsWritable;
+use super::measurement_type::MeasurementTypeId;
+use super::metadata::Metadata;
+
+#[nutype(derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize))]
+pub struct MetricId(i64);
+
+#[nutype(derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize))]
+pub struct MetricName(String);
+
+#[nutype(derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize, AsRef))]
+pub struct UnitKey(String);
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Metric {
+    id: MetricId,
+    name: MetricName,
+    unit: UnitKey,
+    measurement_type_id: MeasurementTypeId,
+    metadata: Option<Metadata>,
+}
+
+impl Metric {
+    pub fn new(
+        id: MetricId,
+        name: MetricName,
+        unit: UnitKey,
+        measurement_type_id: MeasurementTypeId,
+        metadata: Option<Metadata>,
+    ) -> Self {
+        Self {
+            id,
+            name,
+            unit,
+            measurement_type_id,
+            metadata,
+        }
+    }
+
+    pub fn id(&self) -> MetricId {
+        self.id
+    }
+
+    pub fn name(&self) -> &MetricName {
+        &self.name
+    }
+
+    pub fn unit(&self) -> &UnitKey {
+        &self.unit
+    }
+
+    pub fn measurement_type_id(&self) -> MeasurementTypeId {
+        self.measurement_type_id
+    }
+
+    pub fn metadata(&self) -> Option<&Metadata> {
+        self.metadata.as_ref()
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CreateMetric {
+    pub name: MetricName,
+    pub unit: UnitKey,
+    pub measurement_type_id: MeasurementTypeId,
+    pub metadata: Option<Metadata>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UpdateMetric {
+    pub id: MetricId,
+    pub name: MetricName,
+    pub unit: UnitKey,
+    pub measurement_type_id: MeasurementTypeId,
+    pub metadata: Option<Metadata>,
+}
+
+impl AsWritable for Metric {
+    type Writable = UpdateMetric;
+    fn as_writable(&self) -> UpdateMetric {
+        UpdateMetric {
+            id: self.id(),
+            name: self.name().clone(),
+            unit: self.unit().clone(),
+            measurement_type_id: self.measurement_type_id(),
+            metadata: self.metadata().cloned(),
+        }
+    }
+}

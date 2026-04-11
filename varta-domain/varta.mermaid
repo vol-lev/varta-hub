@@ -1,0 +1,94 @@
+graph TB
+    subgraph Sources
+        ZB[ZigBee Sensors]
+        SIM[varta-sim<br/>Device Simulator]
+        Matter[Future: Matter Sensors]
+    end
+
+    subgraph Infrastructure
+        Z2M[Zigbee2MQTT]
+        MQTT[Mosquitto<br/>MQTT Broker]
+    end
+
+    subgraph varta-hub [varta-hub — Rust Service]
+        direction TB
+
+        subgraph pulse [1 · The Pulse]
+            TICK[Pulse Thread<br/>TickID = Unix - Epoch<br/>broadcast to all subsystems]
+        end
+
+        subgraph ingestion [2 · Ingestion & Decoupling]
+            MQTT_SUB[MQTT Subscriber]
+            BUF[Async Channel Buffer<br/>decouples network from tick]
+        end
+
+        subgraph normalization [3 · Normalization & Snapshot Update]
+            PARSE[Fan-Out Parser<br/>raw → typed Measurements<br/>per Channel]
+            SNAP[Snapshot Store<br/>in-memory System Instant<br/>latest truth per channel]
+        end
+
+        subgraph rules [4 · Rules Engine — Logic Phase]
+            RHAI[Rhai Scripts<br/>hot-reloadable · pure]
+            VIRT[Virtual Metrics<br/>derived values]
+            IND[Indicator Evaluation<br/>binary flags]
+        end
+
+        subgraph reactions [5 · Reaction Engine — Action Phase]
+            SEQ[Sequence Validation<br/>cross-tick transitions]
+            EXEC[Reaction Executor<br/>notifications · multi-step flows]
+        end
+
+        subgraph vault [6 · Persistence — Vault]
+            ELOG[Event Store<br/>telemetry_log · per Measurement]
+            SSTORE[Snapshot Store<br/>JSONB · every Ns · Tag-Set IDs]
+        end
+
+        subgraph app [Application Layer]
+            API[Axum REST API<br/>sensor CRUD · snapshots · stats]
+            MW[Middleware<br/>auth · request ID · tracing]
+            CFG[Configuration]
+        end
+    end
+
+    subgraph Visualization
+        GF[Grafana<br/>SQLite datasource]
+    end
+
+    %% External → Ingestion
+    ZB --> Z2M --> MQTT
+    SIM --> MQTT
+    Matter --> MQTT
+    MQTT --> MQTT_SUB
+
+    %% Ingestion buffering
+    MQTT_SUB --> BUF
+
+    %% Tick drives the cycle
+    TICK -.->|tick| BUF
+    TICK -.->|tick| PARSE
+    TICK -.->|tick| RHAI
+    TICK -.->|tick| SEQ
+    TICK -.->|tick| SSTORE
+
+    %% Phase 3: Normalization
+    BUF -->|drain per tick| PARSE
+    PARSE --> SNAP
+
+    %% Phase 4: Rules Engine
+    SNAP --> RHAI
+    RHAI --> VIRT --> SNAP
+    RHAI --> IND --> SNAP
+
+    %% Phase 5: Reaction Engine
+    SNAP --> SEQ
+    SEQ -->|conditions met| EXEC
+
+    %% Phase 6: Persistence
+    PARSE -->|Path A: every measurement| ELOG
+    SNAP -->|Path B: every N seconds| SSTORE
+
+    %% Application Layer
+    SNAP --> API
+    ELOG --> API
+    SSTORE --> API
+    SSTORE -.->|direct SQL| GF

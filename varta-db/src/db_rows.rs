@@ -1,0 +1,219 @@
+use std::collections::HashMap;
+
+use chrono::{DateTime, TimeZone, Utc};
+use varta_domain::error::{DomainError, DomainResult};
+use varta_domain::models::device::{Device, DeviceId};
+use varta_domain::models::device_type::{
+    DeviceType, DeviceTypeId, DeviceTypeName, SensorDefinition, SensorKey,
+};
+use varta_domain::models::measurement::Measurement;
+use varta_domain::models::measurement_type::MeasurementTypeId;
+use varta_domain::models::metadata::{MetaValueId, Metadata};
+use varta_domain::models::metric::{Metric, MetricId, MetricName, UnitKey};
+use varta_domain::models::sensor::{Sensor, SensorId};
+use varta_domain::models::value::SensorValue;
+
+pub(crate) struct DeviceRow {
+    pub id: i64,
+    pub device_type_id: i64,
+    pub meta_id: i64,
+    pub meta_data: String,
+}
+
+impl DeviceRow {
+    pub fn into_domain(self) -> DomainResult<Device> {
+        let tags: HashMap<String, String> = serde_json::from_str(&self.meta_data)
+            .map_err(|e| DomainError::Internal(Box::new(e)))?;
+        Ok(Device::new(
+            DeviceId::new(self.id),
+            DeviceTypeId::new(self.device_type_id),
+            Metadata::new(MetaValueId::new(self.meta_id), tags),
+        ))
+    }
+}
+
+pub(crate) struct DeviceTypeRow {
+    pub id: i64,
+    pub name: String,
+    pub definition: Option<String>,
+    pub meta_id: Option<i64>,
+    pub meta_data: Option<String>,
+}
+
+impl DeviceTypeRow {
+    pub fn into_domain(self) -> DomainResult<DeviceType> {
+        let definition: Vec<SensorDefinition> = match self.definition {
+            Some(s) => serde_json::from_str(&s).map_err(|e| DomainError::Internal(Box::new(e)))?,
+            None => vec![],
+        };
+
+        let base_metadata = match (self.meta_id, self.meta_data) {
+            (Some(id), Some(data)) => {
+                let tags: HashMap<String, String> =
+                    serde_json::from_str(&data).map_err(|e| DomainError::Internal(Box::new(e)))?;
+                Some(Metadata::new(MetaValueId::new(id), tags))
+            }
+            _ => None,
+        };
+
+        Ok(DeviceType::new(
+            DeviceTypeId::new(self.id),
+            DeviceTypeName::new(self.name),
+            definition,
+            base_metadata,
+        ))
+    }
+}
+
+pub(crate) struct SensorRow {
+    pub id: i64,
+    pub device_id: i64,
+    pub key: String,
+    pub metric_id: i64,
+    pub sensor_meta_id: Option<i64>,
+    pub sensor_meta_data: Option<String>,
+    pub eff_meta_id: i64,
+    pub eff_meta_data: String,
+}
+
+impl SensorRow {
+    pub fn into_domain(self) -> DomainResult<Sensor> {
+        let metadata = match (self.sensor_meta_id, self.sensor_meta_data) {
+            (Some(id), Some(data)) => {
+                let tags: HashMap<String, String> =
+                    serde_json::from_str(&data).map_err(|e| DomainError::Internal(Box::new(e)))?;
+                Some(Metadata::new(MetaValueId::new(id), tags))
+            }
+            _ => None,
+        };
+
+        let eff_tags: HashMap<String, String> = serde_json::from_str(&self.eff_meta_data)
+            .map_err(|e| DomainError::Internal(Box::new(e)))?;
+
+        Ok(Sensor::new(
+            SensorId::new(self.id),
+            DeviceId::new(self.device_id),
+            SensorKey::new(self.key),
+            MetricId::new(self.metric_id),
+            metadata,
+            Metadata::new(MetaValueId::new(self.eff_meta_id), eff_tags),
+        ))
+    }
+}
+
+pub(crate) struct MetricRow {
+    pub id: i64,
+    pub name: String,
+    pub unit: String,
+    pub measurement_type_id: i64,
+    pub meta_id: Option<i64>,
+    pub meta_data: Option<String>,
+}
+
+impl MetricRow {
+    pub fn into_domain(self) -> DomainResult<Metric> {
+        let metadata = match (self.meta_id, self.meta_data) {
+            (Some(id), Some(data)) => {
+                let tags: HashMap<String, String> =
+                    serde_json::from_str(&data).map_err(|e| DomainError::Internal(Box::new(e)))?;
+                Some(Metadata::new(MetaValueId::new(id), tags))
+            }
+            _ => None,
+        };
+
+        Ok(Metric::new(
+            MetricId::new(self.id),
+            MetricName::new(self.name),
+            UnitKey::new(self.unit),
+            MeasurementTypeId::try_from(self.measurement_type_id)?,
+            metadata,
+        ))
+    }
+}
+
+pub(crate) struct MeasurementRow {
+    pub tick_ts: i64,
+    pub reading_ts: i64,
+    pub sensor_id: i64,
+    pub measurement_type_id: i64,
+    pub meta_id: i64,
+    pub meta_data: String,
+    pub val_int: Option<f64>,
+    pub val_bool: Option<i64>,
+    pub val_str: Option<String>,
+    pub val_vec: Option<String>,
+}
+
+impl MeasurementRow {
+    pub fn into_domain(self) -> DomainResult<Measurement> {
+        let tags: HashMap<String, String> = serde_json::from_str(&self.meta_data)
+            .map_err(|e| DomainError::Internal(Box::new(e)))?;
+
+        let value = extract_sensor_value(self.val_int, self.val_bool, self.val_str, self.val_vec)?;
+
+        Ok(Measurement::new(
+            from_ts(self.tick_ts),
+            from_ts(self.reading_ts),
+            SensorId::new(self.sensor_id),
+            Metadata::new(MetaValueId::new(self.meta_id), tags),
+            MeasurementTypeId::try_from(self.measurement_type_id)?,
+            value,
+        ))
+    }
+}
+
+pub(crate) struct MetadataRow {
+    pub id: i64,
+    pub data: String,
+}
+
+pub(crate) struct SnapshotRow {
+    pub tick_ts: i64,
+    pub data: String,
+}
+
+pub(crate) fn from_ts(ts: i64) -> DateTime<Utc> {
+    Utc.timestamp_opt(ts, 0)
+        .single()
+        .unwrap_or(DateTime::UNIX_EPOCH)
+}
+
+pub(crate) fn sensor_value_columns(
+    value: &SensorValue,
+) -> (Option<f64>, Option<i64>, Option<String>, Option<String>) {
+    match value {
+        SensorValue::Metric(v) => (Some(*v), None, None, None),
+        SensorValue::Indicator(v) => (None, Some(if *v { 1 } else { 0 }), None, None),
+        SensorValue::Status(v) => (None, None, Some(v.clone()), None),
+        SensorValue::Vector(v) => (
+            None,
+            None,
+            None,
+            Some(serde_json::to_string(v).unwrap_or_default()),
+        ),
+    }
+}
+
+fn extract_sensor_value(
+    val_int: Option<f64>,
+    val_bool: Option<i64>,
+    val_str: Option<String>,
+    val_vec: Option<String>,
+) -> DomainResult<SensorValue> {
+    if let Some(v) = val_int {
+        Ok(SensorValue::Metric(v))
+    } else if let Some(v) = val_bool {
+        Ok(SensorValue::Indicator(v != 0))
+    } else if let Some(v) = val_str {
+        Ok(SensorValue::Status(v))
+    } else if let Some(v) = val_vec {
+        let vec: Vec<f64> =
+            serde_json::from_str(&v).map_err(|e| DomainError::Internal(Box::new(e)))?;
+        Ok(SensorValue::Vector(vec))
+    } else {
+        Err(DomainError::Internal(Box::new(std::io::Error::new(
+            std::io::ErrorKind::InvalidData,
+            "measurement has no value columns set",
+        ))))
+    }
+}

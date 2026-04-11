@@ -41,11 +41,11 @@ struct CliLogOverrides {
 #[derive(Debug, Serialize, Default)]
 pub struct CliOverrides {
     #[serde(skip_serializing_if = "Option::is_none")]
-    db:   Option<CliDbOverrides>,
+    db: Option<CliDbOverrides>,
     #[serde(skip_serializing_if = "Option::is_none")]
     mqtt: Option<CliMqttOverrides>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    log:  Option<CliLogOverrides>,
+    log: Option<CliLogOverrides>,
 }
 
 impl From<&Cli> for CliOverrides {
@@ -63,9 +63,9 @@ impl From<&Cli> for CliOverrides {
             None
         };
 
-        let log = cli.log_level.map(|level| CliLogOverrides {
-            level: Some(level),
-        });
+        let log = cli
+            .log_level
+            .map(|level| CliLogOverrides { level: Some(level) });
 
         CliOverrides { db, mqtt, log }
     }

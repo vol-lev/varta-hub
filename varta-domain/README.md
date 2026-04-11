@@ -5,7 +5,7 @@
 ### **Core Entities**
 * **Device**: A physical hardware unit (e.g., SLZB-06, ESP32). A container for one or more Sensors and Indicators. And it's logical entity representing a complex device (e.g., Robot Vacuum). It acts as a container for multiple **Sensors** and **Indicators**.
   **Device Type** a description of the device capabilities that can be added in runtime to define device sensors, indicators (and commands in future versions). 
-* **Sensor**: A single, typed data stream within a Sensor. Every channel has a unique name and specific Value Type (e.g., `robovac_01.battery` or `robovac_01.status`).
+* **Sensor** (also known as **channel**): A single, typed data stream within a Sensor. Every channel has a unique name and specific Value Type (e.g., `robovac_01.battery` or `robovac_01.status`).
 * **Measurement**: A single, normalized data point produced for a specific **Channel**, containing a value and a `TickID`.
 
 ### **Value Types**
@@ -32,7 +32,7 @@ The normalization engine converts raw MQTT data into one of the following intern
 ## 2. System Clock & The Pulse
 To ensure deterministic behavior and immunity to system lag, Varta-Hub utilizes a **Time-Anchored State Machine**.
 
-### **The Pulse Thread**
+### [Phase 2] **The Pulse Thread**
 A dedicated synchronous thread calculates the `TickIS` based on the real-world wall clock. 
 * **Synchronization**: If the system reboots or slows down, the Pulse Thread calculates the *actual* current `TickTS` from the Unix Epoch, preventing logic "drift."
 * **Communication**: Uses `tokio::sync::broadcast`. This "Megaphone" model ensures that all subsystems (Ingestion, Logic, Vault) receive the same `TickTS` pulse simultaneously.
@@ -41,11 +41,11 @@ A dedicated synchronous thread calculates the `TickIS` based on the real-world w
 ## 3. Data Strategy: Events & Snapshots
 Varta-Hub implements a dual-path storage strategy to balance high-fidelity debugging with long-term analytics.
 
-### **Historical data for analysis: The Event Store**
+### **Historical data for analysis: The telemetry (event) store**
 * **Action**: Every normalized **Measurement** (per Sensor) is written to a telemetry measurements.
 * **Purpose**: Provides visibility into every single "burst" or spike from a single source. Every row is correlated via `TickTS`.
 
-### **Current state persistence: The telemetry store**
+### **Current state persistence: The snapshot store**
 * **Action**: Every $N$ seconds (e.g., 15s), the engine persists the entire **System Instant**.
 * **Multi-sensor Storage**: Uses **JSON** payloads. All current channel values for a Sensor are bundled into a single JSON object to handle varying structures without schema changes.
 * **Optimization**: Uses **Tag-Set IDs**. Instead of duplicating strings, each row references a pre-computed ID representing a specific set of tags.

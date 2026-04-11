@@ -1,9 +1,11 @@
 use std::borrow::Cow;
 
+use chrono::Utc;
 use tokio_util::sync::CancellationToken;
 use varta_domain::models::device::DeviceName;
 use varta_mqtt::{MqttClient, zigbee};
 
+use crate::app::pulse_buffer::PulseBuffer;
 use crate::app::state_keeper::StateHandle;
 
 // TODO: switch to individual device subscriptions in case of performance issues
@@ -11,6 +13,7 @@ pub async fn start(
     client: &MqttClient,
     prefix: &str,
     state: StateHandle,
+    buffer: PulseBuffer,
     cancel: CancellationToken,
 ) {
     let topic = Cow::Owned(varta_mqtt::zigbee::topics::all_devices_wildcard_topic(
@@ -28,12 +31,13 @@ pub async fn start(
                     break;
                 }
                 maybe_msg = rx.recv() => {
+                    let arrived = Utc::now();
                     let Some(msg) = maybe_msg else { break };
                     let topic = msg.topic.as_ref();
                     let payload = msg.body.as_str();
-                    tracing::debug!(%topic, %payload, "incoming device telemetry");
+                    tracing::debug!(%topic, %payload, %arrived, "incoming device telemetry");
 
-                    // Only accept messages published by known-active devices.
+                    // Only accept messages published by known active devices.
                     // Also drops bridge/* messages that leaked through the fan-out dispatch.
                     let Some(device_name) = active_device_from_topic(topic, &prefix, &state)
                     else {
@@ -44,7 +48,7 @@ pub async fn start(
                         zigbee::bridge::parse_mqtt_message(topic, payload, &prefix)
                     {
                         for (key, value) in readings {
-                            state.update_sensor_value(device_name.clone(), key, value);
+                            buffer.stash(device_name.clone(), key, value, arrived);
                         }
                     }
                 }

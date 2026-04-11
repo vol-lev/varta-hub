@@ -1,9 +1,10 @@
 use tokio::sync::mpsc;
 use tracing::info;
-use varta_domain::{models::device::DeviceAddress, services::{
+use varta_domain::models::device::DeviceAddress;
+use varta_domain::services::{
     ServiceContext, bootstrap_service, device_service, device_type_service, ingest_service,
     sensor_service,
-}};
+};
 
 use super::messages::Command;
 
@@ -185,18 +186,9 @@ impl StateKeeper {
                 )
                 .await;
             }
-            Command::UpdateSensorValue {
-                device_name,
-                sensor_key,
-                value,
-            } => {
-                ingest_service::update_sensor_value(
-                    &mut self.ctx,
-                    &device_name,
-                    &sensor_key,
-                    value,
-                )
-                .await;
+            Command::ApplyPulseTick { readings, reply } => {
+                ingest_service::apply_pulse_tick(&mut self.ctx, readings).await;
+                let _ = reply.send(());
             }
             Command::GetSnapshot { reply } => {
                 let _ = reply.send(ingest_service::snapshot(&self.ctx).clone());

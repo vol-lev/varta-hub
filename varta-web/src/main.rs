@@ -1,5 +1,6 @@
 use std::net::SocketAddr;
 use std::sync::Arc;
+use std::time::Duration;
 
 use anyhow::Context;
 use clap::Parser;
@@ -17,6 +18,8 @@ use varta_domain::ports::measurement_repository::MeasurementRepository;
 use varta_domain::ports::metadata_repository::MetadataRepository;
 use varta_domain::ports::metric_repository::MetricRepository;
 use varta_domain::ports::unit_repository::UnitRepository;
+use varta_web::app::pulse_buffer::PulseBuffer;
+use varta_web::app::pulse_service::PulseService;
 use varta_web::app::snapshot_service::SnapshotService;
 use varta_web::app::state_keeper::StateHandle;
 use varta_web::app::{discovery, telemetry};
@@ -80,6 +83,22 @@ async fn main() -> anyhow::Result<()> {
     // Root cancellation token for background tasks (MQTT subscriptions).
     let shutdown = CancellationToken::new();
 
+    let pulse_buffer = PulseBuffer::new();
+    let pulse_hz = config.pulse_hz.clamp(1e-5, 100.0);
+    let pulse_interval = Duration::from_secs_f64(1.0 / pulse_hz);
+    tracing::info!(
+        pulse_hz,
+        interval_ms = pulse_interval.as_millis(),
+        "pulse configured"
+    );
+    PulseService::new(
+        pulse_buffer.clone(),
+        state_handle.clone(),
+        pulse_interval,
+        shutdown.child_token(),
+    )
+    .spawn();
+
     // Seed the active-device set from the DB before any telemetry arrives.
     {
         let repo = SqliteDeviceRepo::new(pool.clone());
@@ -112,6 +131,7 @@ async fn main() -> anyhow::Result<()> {
         &client,
         &config.mqtt.topic_prefix,
         state_handle.clone(),
+        pulse_buffer,
         shutdown.child_token(),
     )
     .await;

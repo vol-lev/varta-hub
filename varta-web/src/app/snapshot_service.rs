@@ -20,7 +20,12 @@ impl SnapshotService {
         interval_secs: u64,
         max_age_secs: u64,
     ) -> Self {
-        Self { store, state_handle, interval_secs, max_age_secs }
+        Self {
+            store,
+            state_handle,
+            interval_secs,
+            max_age_secs,
+        }
     }
 
     pub fn spawn(self) {
